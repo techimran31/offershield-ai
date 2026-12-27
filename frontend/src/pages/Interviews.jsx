@@ -1,10 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, Send, CheckCircle2, RotateCcw, UploadCloud, FileText } from 'lucide-react';
+import {
+  Play,
+  Send,
+  CheckCircle2,
+  RotateCcw,
+  UploadCloud,
+  FileText,
+  Video,
+  VideoOff,
+  Mic,
+  MicOff,
+  Volume2,
+} from 'lucide-react';
 import { Badge, Card, PageHeader, ScoreRing } from '../components/UI';
 import { api } from '../api';
 
 export default function Interviews({ user, onRefresh, onToast }) {
   const fileRef = useRef(null);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const recognitionRef = useRef(null);
+
   const [sessions, setSessions] = useState([]);
   const [active, setActive] = useState(null);
   const [track, setTrack] = useState('Technical');
@@ -16,8 +32,17 @@ export default function Interviews({ user, onRefresh, onToast }) {
   const [answer, setAnswer] = useState('');
   const [code, setCode] = useState('');
   const [crtAnswers, setCrtAnswers] = useState({});
+  const [crtCodeAnswers, setCrtCodeAnswers] = useState({});
+  const [crtSection, setCrtSection] = useState('A');
   const [lastEval, setLastEval] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  // Video interview state
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [recording, setRecording] = useState(false);
+
+  const isVideoTrack = active && (active.track === 'Technical' || active.track === 'HR') && active.status !== 'completed';
 
   async function load() {
     const res = await api.getInterviews();
@@ -36,6 +61,98 @@ export default function Interviews({ user, onRefresh, onToast }) {
       setAnswer(currentQ.answer || '');
     }
   }, [active?.id, active?.currentIndex]);
+
+  // Start/stop webcam stream for Technical & HR video interviews
+  useEffect(() => {
+    let cancelled = false;
+    async function startCamera() {
+      if (!isVideoTrack) {
+        stopMedia();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Camera/Mic not supported in this browser. You can still type your response.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+        setCameraReady(true);
+        setCameraError('');
+      } catch {
+        setCameraReady(false);
+        setCameraError('Camera/Microphone access denied. Enable permissions or type your response below.');
+      }
+    }
+    startCamera();
+    return () => {
+      cancelled = true;
+      stopMedia();
+    };
+  }, [isVideoTrack, active?.id]);
+
+  function stopMedia() {
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch {}
+      recognitionRef.current = null;
+    }
+    setRecording(false);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraReady(false);
+  }
+
+  function toggleRecording() {
+    if (recording) {
+      if (recognitionRef.current) {
+        try { recognitionRef.current.stop(); } catch {}
+        recognitionRef.current = null;
+      }
+      setRecording(false);
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      onToast('Live speech-to-text is unavailable in this browser; type your answer in the transcript box.', 'err');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = 'en-US';
+    let finalText = answer ? `${answer.trim()} ` : '';
+    rec.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const txt = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText += `${txt} `;
+        else interim += txt;
+      }
+      setAnswer(`${finalText}${interim}`.trim());
+    };
+    rec.onerror = () => setRecording(false);
+    rec.onend = () => setRecording(false);
+    rec.start();
+    recognitionRef.current = rec;
+    setRecording(true);
+  }
+
+  function speakQuestion(text) {
+    if (!window.speechSynthesis || !text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 1.0;
+    window.speechSynthesis.speak(utter);
+  }
 
   async function handleResumeUpload(e) {
     const file = e.target.files?.[0];
@@ -64,9 +181,23 @@ export default function Interviews({ user, onRefresh, onToast }) {
       });
       setActive(res.interview);
       setCrtAnswers({});
+      setCrtSection('A');
+      if (selectedTrack === 'CRT') {
+        const initCode = {};
+        (res.interview?.questions || []).forEach((q) => {
+          if (q.type === 'code') initCode[q.id] = q.starterCode || '';
+        });
+        setCrtCodeAnswers(initCode);
+      } else {
+        setCrtCodeAnswers({});
+      }
       setLastEval(null);
       await load();
-      onToast(selectedTrack === 'CRT' ? `Started CRT Mock Exam (DSA: ${dsaLanguage}).` : `Started ${selectedTrack} Interview for ${jobTitle || 'Target Role'}.`);
+      onToast(
+        selectedTrack === 'CRT'
+          ? `Started 3-Section CRT Mock Exam (DSA: ${dsaLanguage}).`
+          : `Started ${selectedTrack} Video Interview for ${jobTitle || 'Target Role'}.`
+      );
     } catch (e) {
       onToast(e.message, 'err');
     } finally {
@@ -75,7 +206,8 @@ export default function Interviews({ user, onRefresh, onToast }) {
   }
 
   async function submitAnswer() {
-    if (!answer.trim() && !code.trim()) return onToast('Enter an answer or code first.', 'err');
+    if (recording) toggleRecording();
+    if (!answer.trim() && !code.trim()) return onToast('Record or enter your answer first.', 'err');
     setBusy(true);
     try {
       const res = await api.answerInterview(active.id, {
@@ -98,11 +230,14 @@ export default function Interviews({ user, onRefresh, onToast }) {
   async function submitCrt() {
     setBusy(true);
     try {
-      const res = await api.submitCrtExam(active.id, { answers: crtAnswers });
+      const res = await api.submitCrtExam(active.id, {
+        answers: crtAnswers,
+        codeAnswers: crtCodeAnswers,
+      });
       setActive(res.interview);
       await load();
       await onRefresh();
-      onToast(`CRT Mock Exam graded: ${res.interview.overallScore}/100!`);
+      onToast(`CRT Mock Exam graded: ${res.result?.earnedMarks ?? res.interview.overallScore}/100 marks!`);
     } catch (e) {
       onToast(e.message, 'err');
     } finally {
@@ -110,14 +245,20 @@ export default function Interviews({ user, onRefresh, onToast }) {
     }
   }
 
+  const crtQuestions = active?.track === 'CRT' ? active.questions || [] : [];
+  const secA = crtQuestions.filter((q) => (q.section || '').startsWith('Section A'));
+  const secB = crtQuestions.filter((q) => (q.section || '').startsWith('Section B'));
+  const secC = crtQuestions.filter((q) => (q.section || '').startsWith('Section C'));
+  const activeCrtList = crtSection === 'A' ? secA : crtSection === 'B' ? secB : secC;
+
   return (
     <div className="space-y-5">
       <PageHeader
         code="Module 5 · Interview Agent"
         title="AI Mock Interview Academy"
-        description="Practice Technical & HR interviews or take a full CRT Mock Exam (Aptitude, Logical Reasoning, Verbal Ability, and DSA)."
+        description="Take Technical & HR Video Interviews with score & improvement feedback, or a 3-section CRT Mock Exam (Arithmetic 30M, Verbal 20M, DSA 50M)."
         actions={active && (
-          <button onClick={() => { setActive(null); setLastEval(null); }} className="inline-flex items-center gap-1 rounded-lg border border-[#d4dad0] bg-white px-3 py-1.5 text-xs font-semibold">
+          <button onClick={() => { stopMedia(); setActive(null); setLastEval(null); }} className="inline-flex items-center gap-1 rounded-lg border border-[#d4dad0] bg-white px-3 py-1.5 text-xs font-semibold">
             <RotateCcw className="h-3.5 w-3.5" /> Lobby
           </button>
         )}
@@ -128,9 +269,9 @@ export default function Interviews({ user, onRefresh, onToast }) {
           <Card className="p-6 space-y-5">
             <div className="grid gap-3 sm:grid-cols-3">
               {[
-                ['Technical', 'Technical Interview', 'System design, architecture & role-specific depth'],
-                ['HR', 'HR Interview', 'Behavioral STAR method & leadership scenarios'],
-                ['CRT', 'CRT Mock Exam', 'Aptitude, Logical Reasoning, Verbal & DSA MCQs'],
+                ['Technical', 'Technical Video Interview', 'Live camera & voice Q&A with score & improvement feedback'],
+                ['HR', 'HR Video Interview', 'Behavioral STAR video interview with score & coaching'],
+                ['CRT', 'CRT Mock Exam', '3 Sections: Arithmetic (30M), Verbal (20M) & DSA 5 Programs (50M)'],
               ].map(([id, title, desc]) => (
                 <button
                   key={id}
@@ -191,7 +332,7 @@ export default function Interviews({ user, onRefresh, onToast }) {
                 onClick={() => start()}
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60"
               >
-                <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start CRT Mock Exam' : 'Start Interview'}
+                <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start CRT Mock Exam' : 'Start Video Interview'}
               </button>
             </div>
 
@@ -228,7 +369,7 @@ export default function Interviews({ user, onRefresh, onToast }) {
         <Card className="p-8 space-y-6">
           <div className="text-center space-y-3">
             <CheckCircle2 className="mx-auto h-10 w-10 text-[#0f766e]" />
-            <h2 className="text-2xl font-bold">{active.track === 'CRT' ? 'CRT Mock Exam Complete!' : `${active.track} Interview Complete!`}</h2>
+            <h2 className="text-2xl font-bold">{active.track === 'CRT' ? 'CRT Mock Exam Complete!' : `${active.track} Video Interview Complete!`}</h2>
             <p className="text-sm text-[#5c6a6e]">{active.feedbackSummary}</p>
             <div className="flex flex-wrap justify-center gap-6 pt-2">
               <ScoreRing score={active.overallScore || 0} size={96} stroke={9} label="Overall" />
@@ -238,20 +379,60 @@ export default function Interviews({ user, onRefresh, onToast }) {
             </div>
           </div>
 
-          {active.track === 'CRT' && (
+          {active.track === 'CRT' ? (
             <div className="space-y-3 border-t border-[#eef0eb] pt-5">
-              <h3 className="text-sm font-bold">Answer Review</h3>
+              <h3 className="text-sm font-bold">Section & Answer Review</h3>
               {(active.questions || []).map((q, idx) => (
                 <div key={q.id || idx} className={`rounded-xl border p-4 text-xs ${q.isCorrect ? 'border-[#b7e0da] bg-[#e6f4f2]/40' : 'border-[#f4c0cb] bg-[#fdecef]/40'}`}>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <Badge tone="neutral">{q.section}</Badge>
-                    <Badge tone={q.isCorrect ? 'teal' : 'crimson'}>{q.isCorrect ? 'Correct' : 'Incorrect'}</Badge>
+                    <Badge tone={q.isCorrect ? 'teal' : 'crimson'}>
+                      {q.earnedMarks ?? (q.isCorrect ? q.marks || 1 : 0)} / {q.marks || 1} Marks
+                    </Badge>
                   </div>
                   <div className="font-semibold text-[#11181a] mb-1">Q{idx + 1}. {q.prompt}</div>
-                  <div className="text-[#5c6a6e]">Correct Answer: <strong>{q.options?.[q.correctIndex]}</strong></div>
-                  {q.explanation && <div className="mt-1 text-[11px] text-[#3d4a4e]">{q.explanation}</div>}
+                  {q.type === 'code' ? (
+                    <>
+                      <pre className="mt-1 rounded-lg bg-[#0f171a] p-2.5 font-mono text-[11px] text-[#d6ebe4] overflow-x-auto">{q.submittedCode || '// No code submitted'}</pre>
+                      {q.modelAnswer && <div className="mt-1.5 text-[11px] text-[#3d4a4e]"><strong>Expected Approach:</strong> {q.modelAnswer}</div>}
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-[#5c6a6e]">Correct Answer: <strong>{q.options?.[q.correctIndex]}</strong></div>
+                      {q.explanation && <div className="mt-1 text-[11px] text-[#3d4a4e]">{q.explanation}</div>}
+                    </>
+                  )}
                 </div>
               ))}
+            </div>
+          ) : (
+            <div className="space-y-3 border-t border-[#eef0eb] pt-5">
+              <h3 className="text-sm font-bold text-[#11181a]">Detailed Score & What You Should Improve</h3>
+              {(active.questions || []).map((q, idx) => {
+                const ev = q.evaluation || {};
+                return (
+                  <div key={q.id || idx} className="rounded-xl border border-[#e1e5dd] bg-[#fafbf9] p-4 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#11181a]">Q{idx + 1}. {q.prompt}</span>
+                      <Badge tone={(ev.score ?? 0) >= 80 ? 'teal' : (ev.score ?? 0) >= 60 ? 'amber' : 'crimson'}>
+                        {ev.score ?? 0}/100
+                      </Badge>
+                    </div>
+                    {ev.feedback && <p className="text-[#3d4a4e]">{ev.feedback}</p>}
+                    {(ev.strengths || []).length > 0 && (
+                      <div className="text-[#0f5f59]"><strong>Strengths:</strong> {ev.strengths.join(' ')}</div>
+                    )}
+                    {(ev.improvements || []).length > 0 && (
+                      <div className="text-[#b45309]"><strong>What Should Improve:</strong> {ev.improvements.join(' ')}</div>
+                    )}
+                    {ev.modelAnswer && (
+                      <div className="rounded-lg border border-[#e1e5dd] bg-white p-2.5 text-[11px] text-[#4b585c]">
+                        <strong>Model Answer:</strong> {ev.modelAnswer}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -261,43 +442,86 @@ export default function Interviews({ user, onRefresh, onToast }) {
         </Card>
       ) : active.track === 'CRT' ? (
         <div className="space-y-4">
-          <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="teal">CRT Mock Exam</Badge>
-              <Badge>{active.difficulty}</Badge>
-              <span className="text-xs text-[#5c6a6e]">Aptitude · Logical Reasoning · Verbal Ability · DSA ({dsaLanguage})</span>
+          <Card className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="teal">CRT Mock Exam (100 Marks)</Badge>
+                <Badge>{active.difficulty}</Badge>
+                <span className="text-xs text-[#5c6a6e]">DSA Language: <strong>{dsaLanguage}</strong></span>
+              </div>
+              <span className="font-mono text-xs font-semibold text-[#0f766e]">
+                Attempted {Object.keys(crtAnswers).length + Object.values(crtCodeAnswers).filter((c) => c && c.trim().length > 0).length}/{crtQuestions.length}
+              </span>
             </div>
-            <span className="font-mono text-xs font-semibold text-[#0f766e]">
-              Answered {Object.keys(crtAnswers).length}/{active.questions?.length || 0}
-            </span>
+
+            <div className="flex flex-wrap gap-2 border-t border-[#eef0eb] pt-3">
+              {[
+                ['A', `Section A: Arithmetic (${secA.length} Qs · 30 Marks)`],
+                ['B', `Section B: Verbal (${secB.length} Qs · 20 Marks)`],
+                ['C', `Section C: DSA (${secC.length} Programs · 50 Marks)`],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setCrtSection(id)}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${crtSection === id ? 'bg-[#0f171a] text-white' : 'border border-[#d4dad0] bg-white text-[#5c6a6e] hover:bg-[#fafbf9]'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </Card>
 
-          {(active.questions || []).map((q, idx) => (
+          {activeCrtList.map((q, idx) => (
             <Card key={q.id || idx} className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <Badge tone="blue">{q.section}</Badge>
-                <span className="font-mono text-[11px] text-[#5c6a6e]">Q{idx + 1}</span>
+                <span className="font-mono text-[11px] text-[#5c6a6e]">
+                  Q{idx + 1} · {q.marks || 1} Mark{(q.marks || 1) > 1 ? 's' : ''}
+                </span>
               </div>
               <p className="text-sm font-semibold text-[#11181a]">{q.prompt}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(q.options || []).map((opt, oi) => {
-                  const chosen = crtAnswers[q.id] === oi;
-                  return (
-                    <button
-                      type="button"
-                      key={oi}
-                      onClick={() => setCrtAnswers((prev) => ({ ...prev, [q.id]: oi }))}
-                      className={`rounded-lg border px-3 py-2 text-left text-xs transition ${chosen ? 'border-[#0f766e] bg-[#e6f4f2] font-semibold text-[#0f5f59]' : 'border-[#d4dad0] bg-white hover:bg-[#fafbf9]'}`}
-                    >
-                      {String.fromCharCode(65 + oi)}. {opt}
-                    </button>
-                  );
-                })}
-              </div>
+              {q.type === 'code' ? (
+                <textarea
+                  rows={8}
+                  value={crtCodeAnswers[q.id] ?? q.starterCode ?? ''}
+                  onChange={(e) => setCrtCodeAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                  className="w-full rounded-xl bg-[#0f171a] p-4 font-mono text-xs text-[#d6ebe4]"
+                  placeholder={`Write your ${dsaLanguage} solution here...`}
+                />
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(q.options || []).map((opt, oi) => {
+                    const chosen = crtAnswers[q.id] === oi;
+                    return (
+                      <button
+                        type="button"
+                        key={oi}
+                        onClick={() => setCrtAnswers((prev) => ({ ...prev, [q.id]: oi }))}
+                        className={`rounded-lg border px-3 py-2 text-left text-xs transition ${chosen ? 'border-[#0f766e] bg-[#e6f4f2] font-semibold text-[#0f5f59]' : 'border-[#d4dad0] bg-white hover:bg-[#fafbf9]'}`}
+                      >
+                        {String.fromCharCode(65 + oi)}. {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </Card>
           ))}
 
-          <div className="flex justify-end">
+          <div className="flex justify-between items-center">
+            <div className="flex gap-2">
+              {crtSection !== 'A' && (
+                <button type="button" onClick={() => setCrtSection(crtSection === 'C' ? 'B' : 'A')} className="rounded-lg border border-[#d4dad0] bg-white px-4 py-2 text-xs font-semibold">
+                  Previous Section
+                </button>
+              )}
+              {crtSection !== 'C' && (
+                <button type="button" onClick={() => setCrtSection(crtSection === 'A' ? 'B' : 'C')} className="rounded-lg border border-[#0f766e] bg-[#e6f4f2] px-4 py-2 text-xs font-semibold text-[#0f5f59]">
+                  Next Section
+                </button>
+              )}
+            </div>
             <button disabled={busy} onClick={submitCrt} className="inline-flex items-center gap-2 rounded-lg bg-[#0f766e] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#0d645d]">
               <Send className="h-3.5 w-3.5" /> {busy ? 'Grading Exam...' : 'Submit CRT Mock Exam'}
             </button>
@@ -306,21 +530,66 @@ export default function Interviews({ user, onRefresh, onToast }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-12">
           <Card className="p-6 space-y-4 lg:col-span-8">
-            <div className="flex items-center gap-2">
-              <Badge tone="teal">{active.track}</Badge>
-              <Badge>{active.difficulty}</Badge>
-              {jobTitle && <Badge tone="blue">{jobTitle}</Badge>}
-              <span className="font-mono text-xs text-[#5c6a6e]">Q {active.currentIndex + 1}/{active.questions.length}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Badge tone="teal">{active.track} Video Interview</Badge>
+                <Badge>{active.difficulty}</Badge>
+                {jobTitle && <Badge tone="blue">{jobTitle}</Badge>}
+                <span className="font-mono text-xs text-[#5c6a6e]">Q {active.currentIndex + 1}/{active.questions.length}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => speakQuestion(currentQ?.prompt)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#d4dad0] bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#fafbf9]"
+              >
+                <Volume2 className="h-3.5 w-3.5 text-[#0f766e]" /> Read Question
+              </button>
             </div>
+
+            <div className="relative overflow-hidden rounded-xl bg-[#0f171a] aspect-video flex items-center justify-center">
+              <video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-cover ${cameraReady ? 'block' : 'hidden'}`} />
+              {!cameraReady && (
+                <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-[#9fb3b8]">
+                  <VideoOff className="h-7 w-7 text-[#5c6a6e]" />
+                  <span>{cameraError || 'Starting camera...'}</span>
+                </div>
+              )}
+              <div className="absolute top-3 left-3 flex items-center gap-2">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${cameraReady ? 'bg-[#0f766e] text-white' : 'bg-[#2c383b] text-[#d4dad0]'}`}>
+                  <Video className="h-3 w-3" /> {cameraReady ? 'Camera Live' : 'Camera Off'}
+                </span>
+                {recording && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#be123c] px-2.5 py-1 text-[10px] font-semibold text-white animate-pulse">
+                    REC
+                  </span>
+                )}
+              </div>
+            </div>
+
             <p className="text-base font-semibold text-[#11181a]">{currentQ?.prompt}</p>
-            {active.track === 'Coding' && (
-              <textarea rows={9} value={code} onChange={(e) => setCode(e.target.value)} className="w-full rounded-xl bg-[#0f171a] p-4 font-mono text-xs text-[#d6ebe4]" />
-            )}
-            <textarea rows={active.track === 'Coding' ? 4 : 7} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type your response..." className="w-full rounded-xl border border-[#d4dad0] p-3 text-sm" />
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={toggleRecording}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold ${recording ? 'bg-[#be123c] text-white' : 'border border-[#0f766e] bg-[#e6f4f2] text-[#0f5f59]'}`}
+              >
+                {recording ? <><MicOff className="h-3.5 w-3.5" /> Stop Recording</> : <><Mic className="h-3.5 w-3.5" /> Start Voice Answer</>}
+              </button>
+            </div>
+
+            <textarea
+              rows={5}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder="Your spoken answer transcript appears here (you can also type or edit)..."
+              className="w-full rounded-xl border border-[#d4dad0] p-3 text-sm"
+            />
             <button disabled={busy} onClick={submitAnswer} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-5 py-2 text-xs font-semibold text-white">
               <Send className="h-3.5 w-3.5" /> {busy ? 'Grading...' : 'Submit & Grade Answer'}
             </button>
           </Card>
+
           <Card className="p-5 lg:col-span-4 space-y-3">
             <h3 className="text-sm font-bold">Instant Rubric Feedback</h3>
             {lastEval ? (
@@ -328,9 +597,9 @@ export default function Interviews({ user, onRefresh, onToast }) {
                 <ScoreRing score={lastEval.score} size={74} stroke={7} label="Last Q" />
                 <p className="text-xs text-[#3d4a4e]">{lastEval.feedback}</p>
                 <div className="text-[11px]"><strong>Strengths:</strong> {(lastEval.strengths || []).join(' ')}</div>
-                <div className="text-[11px]"><strong>Improve:</strong> {(lastEval.improvements || []).join(' ')}</div>
+                <div className="text-[11px] text-[#b45309]"><strong>What Should Improve:</strong> {(lastEval.improvements || []).join(' ')}</div>
               </>
-            ) : <p className="text-xs text-[#5c6a6e]">Submit your response to see instant scoring and coaching.</p>}
+            ) : <p className="text-xs text-[#5c6a6e]">Record or type your response to see instant scoring and improvement feedback.</p>}
           </Card>
         </div>
       )}

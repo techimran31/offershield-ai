@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -11,7 +12,12 @@ from app.agents.resume_agent import resume_agent
 from app.database.connection import get_db
 from app.models.entities import CandidateProfile, User
 from app.services.security import get_current_user
-from app.tools.document_tools import extract_text_from_file
+from app.tools.document_tools import (
+    extract_text_from_file,
+    generate_resume_docx,
+    generate_resume_jpg,
+    generate_resume_pdf,
+)
 from app.tools.serializers import serialize_profile, serialize_user
 from app.workflows.orchestrator import log_agent_action, sync_profile_analysis
 
@@ -44,6 +50,14 @@ class ResumeBuilderATSRequest(BaseModel):
     certifications: str = ""
     experience: str = ""
     achievements: str = ""
+
+
+class ResumeDownloadRequest(ResumeBuilderATSRequest):
+    email: str = ""
+    phone: str = ""
+    location: str = ""
+    templateFormat: str = "classic"
+    fileFormat: str = "pdf"
 
 
 @router.get("")
@@ -140,6 +154,14 @@ ROLE_KEYWORDS = {
 }
 
 
+def _get_expected_keywords(role_key: str) -> list[str]:
+    """Return expected ATS keywords for the given lowercased target role."""
+    for k, v in ROLE_KEYWORDS.items():
+        if k in role_key or role_key in k:
+            return v
+    return ["Python", "SQL", "Git", "API", "Docker", "Cloud", "Testing", "System Design"]
+
+
 @router.post("/ats-check")
 def check_resume_builder_ats(payload: ResumeBuilderATSRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Evaluate Resume Builder fields for ATS compatibility and return targeted update suggestions."""
@@ -156,14 +178,7 @@ def check_resume_builder_ats(payload: ResumeBuilderATSRequest, user: User = Depe
         ]
     ).strip()
 
-    role_key = payload.targetRole.strip().lower()
-    expected_kws = None
-    for k, v in ROLE_KEYWORDS.items():
-        if k in role_key or role_key in k:
-            expected_kws = v
-            break
-    if not expected_kws:
-        expected_kws = ["Python", "SQL", "Git", "API", "Docker", "Cloud", "Testing", "System Design"]
+    expected_kws = _get_expected_keywords(payload.targetRole.strip().lower())
 
     lower_text = combined.lower()
     matched = [kw for kw in expected_kws if kw.lower() in lower_text]
@@ -214,3 +229,112 @@ def check_resume_builder_ats(payload: ResumeBuilderATSRequest, user: User = Depe
         "missingKeywords": missing,
         "suggestions": suggestions,
     }
+
+
+@router.post("/ats-check-upload")
+async def check_uploaded_resume_ats(
+    file: UploadFile = File(...),
+    targetRole: str = Form(""),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Extract text from an uploaded resume file and evaluate its ATS score and keyword match."""
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    safe_name = Path(file.filename or "resume.txt").name
+    text = extract_text_from_file(safe_name, raw).strip()
+    if len(text) < 20:
+        raise HTTPException(status_code=400, detail="Could not extract enough text from this file. Try PDF, DOCX, TXT, or MD.")
+
+    expected_kws = _get_expected_keywords(targetRole.strip().lower())
+    lower_text = text.lower()
+    matched = [kw for kw in expected_kws if kw.lower() in lower_text]
+    missing = [kw for kw in expected_kws if kw.lower() not in lower_text]
+
+    score = 20
+    if len(text) >= 150:
+        score += 12
+    if len(text) >= 400:
+        score += 10
+    if any(sec in lower_text for sec in ("skill", "technolog", "stack")):
+        score += 12
+    if any(sec in lower_text for sec in ("project", "experience", "work history", "employment")):
+        score += 14
+    if any(sec in lower_text for sec in ("education", "b.tech", "b.s", "bachelor", "master", "university", "college")):
+        score += 10
+    if any(sec in lower_text for sec in ("certif", "award", "achievement")):
+        score += 6
+    if "%" in text or any(ch.isdigit() for ch in text):
+        score += 6
+
+    kw_ratio = len(matched) / max(1, len(expected_kws))
+    score += round(kw_ratio * 10)
+    ats_score = min(100, score)
+
+    suggestions = []
+    if not targetRole.strip():
+        suggestions.append("Specify a Target Role so ATS keyword matching is tailored to your desired position.")
+    if not any(sec in lower_text for sec in ("skill", "technolog", "stack")):
+        suggestions.append("Add a dedicated Skills section with relevant languages, frameworks, and tools.")
+    if not any(sec in lower_text for sec in ("project", "experience")):
+        suggestions.append("Include a Projects or Experience section detailing architecture, stack, and outcomes.")
+    if "%" not in text and not any(ch.isdigit() for ch in text):
+        suggestions.append("Include quantified impact metrics (e.g., 'reduced latency by 35%', '98% accuracy', '10k+ users').")
+    if missing:
+        suggestions.append(f"Add missing {targetRole or 'role'} keywords where applicable: {', '.join(missing[:5])}.")
+    if not any(sec in lower_text for sec in ("certif", "award", "achievement")):
+        suggestions.append("List relevant certifications or achievements to strengthen recruiter credibility.")
+    if not suggestions:
+        suggestions.append("Your uploaded resume covers all core sections and target-role keywords. Tailor project bullets to each job description.")
+
+    log_agent_action(db, user.id, "Resume Agent", "M2", "Uploaded Resume ATS check", f"{safe_name} ({targetRole or 'General'}) → ATS {ats_score}/100.")
+    return {
+        "filename": safe_name,
+        "atsScore": ats_score,
+        "matchedKeywords": matched,
+        "missingKeywords": missing,
+        "suggestions": suggestions,
+    }
+
+
+@router.post("/download")
+def download_formatted_resume(payload: ResumeDownloadRequest, user: User = Depends(get_current_user)):
+    """Generate and return the resume in the requested template and file format (docx, pdf, jpg)."""
+    fmt = (payload.fileFormat or "pdf").lower().strip()
+    tmpl = (payload.templateFormat or "classic").lower().strip()
+    data = {
+        "fullName": payload.fullName or user.full_name or "Candidate",
+        "targetRole": payload.targetRole,
+        "email": payload.email or user.email or "",
+        "phone": payload.phone or user.phone or "",
+        "location": payload.location or user.location or "",
+        "education": payload.education,
+        "skills": payload.skills,
+        "projects": payload.projects,
+        "certifications": payload.certifications,
+        "experience": payload.experience,
+        "achievements": payload.achievements,
+    }
+    safe_base = "_".join((data["fullName"] or "Resume").split()) or "Resume"
+
+    if fmt in ("word", "docx"):
+        content = generate_resume_docx(data, tmpl)
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ext = "docx"
+    elif fmt == "pdf":
+        content = generate_resume_pdf(data, tmpl)
+        media_type = "application/pdf"
+        ext = "pdf"
+    elif fmt in ("jpg", "jpeg"):
+        content = generate_resume_jpg(data, tmpl)
+        media_type = "image/jpeg"
+        ext = "jpg"
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported format. Choose docx, pdf, or jpg.")
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{safe_base}_Resume.{ext}"'},
+    )

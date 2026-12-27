@@ -1,5 +1,6 @@
 import re
 
+from app.agents.crt_bank import CRT_ARITHMETIC_BANK, CRT_DSA_PROGRAMS, CRT_VERBAL_BANK
 from app.prompts.system_prompts import INTERVIEW_AGENT_PROMPT
 from app.services.llm_service import call_llm
 
@@ -273,27 +274,52 @@ class InterviewAgent:
     ) -> list[dict]:
         role = (job_title or "").strip()
 
-        # CRT Mock Exam (Aptitude, Logical Reasoning, Verbal Ability, and DSA in chosen language)
+        # CRT Mock Exam: Section A Arithmetic (30 x 1m = 30), Section B Verbal (20 x 1m = 20), Section C DSA (5 programs x 10m = 50)
         if track.upper() == "CRT":
-            lang = dsa_language if dsa_language in DSA_BANK else "Python"
-            apt = [q for q in CRT_BANK if q["section"] == "Quantitative Aptitude"][:3]
-            log = [q for q in CRT_BANK if q["section"] == "Logical Reasoning"][:3]
-            verb = [q for q in CRT_BANK if q["section"] == "Verbal Ability"][:2]
-            dsa = DSA_BANK[lang][:3]
-            selected = apt + log + verb + dsa
-            return [
+            lang = dsa_language if dsa_language in CRT_DSA_PROGRAMS else "Python"
+            arith = [
                 {
                     "id": q["id"],
-                    "section": q["section"],
-                    "difficulty": q["difficulty"],
+                    "section": "Section A: Arithmetic",
+                    "difficulty": difficulty,
                     "type": "mcq",
+                    "marks": 1,
                     "prompt": q["prompt"],
                     "options": q["options"],
                     "correctIndex": q["correctIndex"],
                     "explanation": q["explanation"],
                 }
-                for q in selected
+                for q in CRT_ARITHMETIC_BANK
             ]
+            verbal = [
+                {
+                    "id": q["id"],
+                    "section": "Section B: Verbal",
+                    "difficulty": difficulty,
+                    "type": "mcq",
+                    "marks": 1,
+                    "prompt": q["prompt"],
+                    "options": q["options"],
+                    "correctIndex": q["correctIndex"],
+                    "explanation": q["explanation"],
+                }
+                for q in CRT_VERBAL_BANK
+            ]
+            dsa = [
+                {
+                    "id": q["id"],
+                    "section": f"Section C: DSA ({lang})",
+                    "difficulty": difficulty,
+                    "type": "code",
+                    "marks": 10,
+                    "prompt": q["prompt"],
+                    "starterCode": q["starterCode"],
+                    "keyConcepts": q["keyConcepts"],
+                    "modelAnswer": q["modelAnswer"],
+                }
+                for q in CRT_DSA_PROGRAMS[lang]
+            ]
+            return arith + verbal + dsa
 
         if track == "Project":
             projs = (profile_dict or {}).get("projects", [])
@@ -364,45 +390,83 @@ class InterviewAgent:
             "modelAnswer": question.get("modelAnswer", ""),
         }
 
-    def evaluate_crt_exam(self, questions: list[dict], answers: dict[str, int]) -> dict:
+    def evaluate_crt_exam(self, questions: list[dict], answers: dict[str, int], code_answers: dict[str, str] | None = None) -> dict:
+        code_answers = code_answers or {}
         section_map: dict[str, dict] = {}
         results = []
-        correct_total = 0
+        earned_total = 0
+        max_total = 0
 
         for q in questions:
             qid = q["id"]
-            selected = answers.get(qid)
-            is_correct = selected is not None and int(selected) == int(q["correctIndex"])
-            if is_correct:
-                correct_total += 1
+            marks = int(q.get("marks", 1))
+            max_total += marks
             sec = q.get("section", "General")
-            bucket = section_map.setdefault(sec, {"correct": 0, "total": 0})
+            bucket = section_map.setdefault(sec, {"earned": 0, "totalMarks": 0, "correct": 0, "total": 0})
             bucket["total"] += 1
-            if is_correct:
-                bucket["correct"] += 1
-            results.append({
-                "id": qid,
-                "section": sec,
-                "prompt": q["prompt"],
-                "options": q["options"],
-                "selectedIndex": int(selected) if selected is not None else None,
-                "correctIndex": int(q["correctIndex"]),
-                "isCorrect": is_correct,
-                "explanation": q.get("explanation", ""),
-            })
+            bucket["totalMarks"] += marks
 
-        total = len(questions) or 1
-        overall = round((correct_total / total) * 100)
+            if q.get("type") == "code":
+                submitted_code = (code_answers.get(qid) or "").strip()
+                starter = (q.get("starterCode") or "").strip()
+                if not submitted_code or submitted_code == starter:
+                    earned = 0
+                    is_correct = False
+                else:
+                    ev = self.evaluate("Coding", q, "", submitted_code)
+                    earned = round((ev["score"] / 100) * marks)
+                    is_correct = earned >= 6
+                earned_total += earned
+                bucket["earned"] += earned
+                if is_correct:
+                    bucket["correct"] += 1
+                results.append({
+                    "id": qid,
+                    "section": sec,
+                    "type": "code",
+                    "marks": marks,
+                    "earnedMarks": earned,
+                    "prompt": q["prompt"],
+                    "submittedCode": submitted_code,
+                    "isCorrect": is_correct,
+                    "explanation": q.get("modelAnswer", ""),
+                })
+            else:
+                selected = answers.get(qid)
+                is_correct = selected is not None and int(selected) == int(q["correctIndex"])
+                earned = marks if is_correct else 0
+                earned_total += earned
+                bucket["earned"] += earned
+                if is_correct:
+                    bucket["correct"] += 1
+                results.append({
+                    "id": qid,
+                    "section": sec,
+                    "type": "mcq",
+                    "marks": marks,
+                    "earnedMarks": earned,
+                    "prompt": q["prompt"],
+                    "options": q["options"],
+                    "selectedIndex": int(selected) if selected is not None else None,
+                    "correctIndex": int(q["correctIndex"]),
+                    "isCorrect": is_correct,
+                    "explanation": q.get("explanation", ""),
+                })
+
+        overall = round((earned_total / max(1, max_total)) * 100)
         section_scores = {
-            sec: round((b["correct"] / b["total"]) * 100) if b["total"] else 0
+            sec: round((b["earned"] / b["totalMarks"]) * 100) if b["totalMarks"] else 0
             for sec, b in section_map.items()
         }
         status_label = "Placement Ready" if overall >= 75 else ("Pass — Keep Sharpening" if overall >= 60 else "Needs Focused Practice")
-        weakest = min(section_scores.items(), key=lambda i: i[1])[0] if section_scores else "Aptitude"
-        summary = f"CRT Mock Exam: {correct_total}/{len(questions)} correct ({overall}% — {status_label}). Focus next on {weakest}."
+        weakest = min(section_scores.items(), key=lambda i: i[1])[0] if section_scores else "Arithmetic"
+        sec_breakdown = ", ".join(f"{sec}: {b['earned']}/{b['totalMarks']}" for sec, b in section_map.items())
+        summary = f"CRT Mock Exam: {earned_total}/{max_total} marks ({overall}% — {status_label}). {sec_breakdown}. Focus next on {weakest}."
         return {
             "score": overall,
-            "correctCount": correct_total,
+            "earnedMarks": earned_total,
+            "totalMarks": max_total,
+            "correctCount": sum(b["correct"] for b in section_map.values()),
             "totalCount": len(questions),
             "passed": overall >= 60,
             "statusLabel": status_label,

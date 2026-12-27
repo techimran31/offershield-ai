@@ -64,6 +64,28 @@ export const api = {
     req('/api/resume/text', { method: 'POST', body: JSON.stringify({ resumeText, filename }) }),
   reanalyzeResume: () => req('/api/resume/analyze', { method: 'POST' }),
   checkResumeBuilderAts: (payload) => req('/api/resume/ats-check', { method: 'POST', body: JSON.stringify(payload) }),
+  checkUploadedResumeAts: (file, targetRole = '') => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('targetRole', targetRole);
+    return req('/api/resume/ats-check-upload', { method: 'POST', body: fd });
+  },
+  downloadFormattedResume: async (payload) => {
+    const token = getToken();
+    const res = await fetch('/api/resume/download', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || data.error || `Download failed (${res.status})`);
+    }
+    return res.blob();
+  },
   addSkill: (name, category) => req('/api/resume/skills', { method: 'POST', body: JSON.stringify({ name, category }) }),
   toggleSkillLearned: (skill, learned) =>
     req('/api/resume/skill-learned', { method: 'POST', body: JSON.stringify({ skill, learned }) }),

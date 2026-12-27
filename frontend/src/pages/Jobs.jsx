@@ -14,7 +14,7 @@ import {
 import { Badge, Card, Modal, PageHeader, ScoreRing, formatSalary, scamBadge } from '../components/UI';
 import { api } from '../api';
 
-export default function Jobs({ onPrepareApp, onRefresh, onToast }) {
+export default function Jobs({ searchedJobs = [], onPrepareApp, onRefresh, onToast }) {
   const [mode, setMode] = useState('discover'); // 'discover' (M3) | 'scam' (M6)
   const [jobs, setJobs] = useState([]);
   const [q, setQ] = useState('');
@@ -32,8 +32,13 @@ export default function Jobs({ onPrepareApp, onRefresh, onToast }) {
 
   async function loadJobs() {
     try {
+      const searchedIds = new Set((searchedJobs || []).map((j) => j.id));
+      if (searchedIds.size === 0) {
+        setJobs([]);
+        return;
+      }
       const res = await api.getJobs({ q, workMode, minMatch, hideFlagged });
-      setJobs(res.jobs || []);
+      setJobs((res.jobs || []).filter((j) => searchedIds.has(j.id)));
     } catch (e) { onToast(e.message, 'err'); }
   }
 
@@ -46,7 +51,7 @@ export default function Jobs({ onPrepareApp, onRefresh, onToast }) {
     } catch (e) { onToast(e.message, 'err'); }
   }
 
-  useEffect(() => { loadJobs(); }, [q, workMode, minMatch, hideFlagged]);
+  useEffect(() => { loadJobs(); }, [q, workMode, minMatch, hideFlagged, searchedJobs]);
   useEffect(() => { loadReports(); }, []);
 
   function openScamCheck(job) {
@@ -134,6 +139,13 @@ export default function Jobs({ onPrepareApp, onRefresh, onToast }) {
           </Card>
 
           <div className="space-y-3">
+            {jobs.length === 0 && (
+              <Card className="p-6 text-center text-xs text-[#5c6a6e]">
+                {(searchedJobs || []).length === 0
+                  ? 'No searched jobs yet. Search for jobs in AI Job Application Assistant to display them here.'
+                  : 'No searched jobs match the current filters.'}
+              </Card>
+            )}
             {jobs.map((job) => {
               const sc = scamBadge(job.scamStatus, job.scamScore);
               return (

@@ -32,6 +32,7 @@ class AnswerRequest(BaseModel):
 
 class SubmitCRTRequest(BaseModel):
     answers: dict[str, int] = {}
+    codeAnswers: dict[str, str] = {}
     elapsedSeconds: Optional[int] = 0
 
 
@@ -124,17 +125,20 @@ def submit_crt_exam(session_id: str, payload: SubmitCRTRequest, user: User = Dep
         raise HTTPException(status_code=404, detail="CRT exam session not found.")
     data = serialize_interview(session)
     qs = data["questions"]
-    graded = interview_agent.evaluate_crt_exam(qs, payload.answers)
+    graded = interview_agent.evaluate_crt_exam(qs, payload.answers, payload.codeAnswers)
     now = datetime.now(timezone.utc)
 
-    # Save selected answers back into questions for full review history
+    # Save selected answers and program code back into questions for full review history
+    result_by_id = {r["id"]: r for r in graded["results"]}
     updated_qs = []
     for q in qs:
-        sel = payload.answers.get(q["id"])
+        res_item = result_by_id.get(q["id"], {})
         updated_qs.append({
             **q,
-            "selectedIndex": int(sel) if sel is not None else None,
-            "isCorrect": sel is not None and int(sel) == int(q["correctIndex"]),
+            "selectedIndex": res_item.get("selectedIndex"),
+            "submittedCode": res_item.get("submittedCode"),
+            "earnedMarks": res_item.get("earnedMarks", 0),
+            "isCorrect": res_item.get("isCorrect", False),
         })
 
     session.questions_json = json.dumps(updated_qs)
@@ -149,6 +153,6 @@ def submit_crt_exam(session_id: str, payload: SubmitCRTRequest, user: User = Dep
 
     log_agent_action(
         db, user.id, "Interview Agent", "M5", "CRT mock exam graded",
-        f"{graded['correctCount']}/{graded['totalCount']} correct ({graded['score']}%) in {payload.elapsedSeconds or 0}s.",
+        f"{graded['earnedMarks']}/{graded['totalMarks']} marks ({graded['score']}%) in {payload.elapsedSeconds or 0}s.",
     )
     return {"result": graded, "interview": serialize_interview(session)}

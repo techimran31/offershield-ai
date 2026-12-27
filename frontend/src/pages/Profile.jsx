@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { UploadCloud, Github, Linkedin, Globe, ExternalLink, RefreshCw, Plus, Save, Trash2 } from 'lucide-react';
-import { Badge, Card, PageHeader, ScoreRing } from '../components/UI';
+import { Badge, Card, PageHeader } from '../components/UI';
 import { api } from '../api';
 
 export default function Profile({ user, profile, onRefresh, onToast }) {
@@ -237,25 +237,6 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
           </button>
         }
       />
-
-      <Card className="p-5 flex flex-wrap items-center gap-6">
-        <ScoreRing score={profile?.atsScore ?? 0} size={86} stroke={8} label="ATS Score" />
-        <div className="flex-1 min-w-[220px]">
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            <Badge tone={user?.resumeText ? 'teal' : 'amber'}>{user?.resumeFilename || 'No resume uploaded'}</Badge>
-            <Badge tone={user?.githubConnected ? 'dark' : 'neutral'}>GitHub {user?.githubConnected ? `@${user.githubUsername}` : 'Not linked'}</Badge>
-            <Badge tone={user?.linkedinConnected ? 'blue' : 'neutral'}>LinkedIn {user?.linkedinConnected ? 'Connected' : 'Not linked'}</Badge>
-            {user?.portfolioUrl && (
-              <a href={user.portfolioUrl} target="_blank" rel="noreferrer">
-                <Badge tone="teal" className="hover:underline">
-                  <Globe className="h-3 w-3" /> Portfolio
-                </Badge>
-              </a>
-            )}
-          </div>
-          <p className="text-xs text-[#4b585c]">{profile?.summary}</p>
-        </div>
-      </Card>
 
       <div className="flex flex-wrap gap-1.5 border-b border-[#e1e5dd] pb-2">
         {[
@@ -519,23 +500,6 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
             </div>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {(profile?.experience || []).map((e, i) => (
-              <Card key={i} className="p-4">
-                <div className="flex justify-between"><strong className="text-sm">{e.role}</strong><Badge tone={e.hasMetrics ? 'teal' : 'amber'}>{e.hasMetrics ? 'Quantified' : 'Add Metrics'}</Badge></div>
-                <div className="text-xs text-[#5c6a6e] mb-2">{e.company} · {e.period}</div>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-[#3d4a4e]">{e.highlights.map((h, hi) => <li key={hi}>{h}</li>)}</ul>
-              </Card>
-            ))}
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {(profile?.projects || []).map((p, i) => (
-              <Card key={i} className="p-4">
-                <div className="flex justify-between items-center mb-1"><strong className="text-xs">{p.name}</strong><Badge tone={p.source === 'GitHub' ? 'dark' : 'neutral'}>{p.source}</Badge></div>
-                <p className="text-[11px] text-[#5c6a6e]">{p.description}</p>
-              </Card>
-            ))}
-          </div>
         </div>
       )}
     </div>

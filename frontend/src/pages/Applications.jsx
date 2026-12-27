@@ -3,14 +3,13 @@ import { Sparkles, CheckCircle2, ShieldCheck, Download, Trash2, Search, External
 import { Badge, Card, Modal, PageHeader, ScoreRing } from '../components/UI';
 import { api } from '../api';
 
-export default function Applications({ pendingJobId, onClearPending, onRefresh, onToast }) {
+export default function Applications({ searchedJobs = [], onSearchedJobs, pendingJobId, onClearPending, onRefresh, onToast }) {
   const [apps, setApps] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [genJobId, setGenJobId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [popularRole, setPopularRole] = useState('All Roles');
-  const [searchedJobs, setSearchedJobs] = useState(null);
   const [searching, setSearching] = useState(false);
   const [tone, setTone] = useState('Confident');
   const [tab, setTab] = useState('resume');
@@ -57,7 +56,7 @@ export default function Applications({ pendingJobId, onClearPending, onRefresh, 
         role: popularRole === 'All Roles' ? '' : popularRole,
       });
       const found = res.jobs || [];
-      setSearchedJobs(found);
+      onSearchedJobs?.(found);
       if (found[0]) setGenJobId(found[0].id);
       await load();
       onToast(`Found ${found.length} jobs across LinkedIn, Indeed, Naukri & more.`);
@@ -113,7 +112,7 @@ export default function Applications({ pendingJobId, onClearPending, onRefresh, 
       <Card className="p-4 space-y-3">
         <form onSubmit={handleSearchJobs} className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[200px]">
-            <label className="mb-1 block text-[11px] font-semibold text-[#5c6a6e]">Search Job Title / Keyword</label>
+            <label className="mb-1 block text-[11px] font-semibold text-[#5c6a6e]">Select Target Job</label>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#7a868a]" />
               <input
@@ -153,33 +152,15 @@ export default function Applications({ pendingJobId, onClearPending, onRefresh, 
             <Search className="h-3.5 w-3.5" /> {searching ? 'Searching...' : 'Search Jobs'}
           </button>
         </form>
-
-        <div className="flex flex-wrap items-end gap-3 border-t border-[#eef0eb] pt-3">
-          <div className="flex-1 min-w-[240px]">
-            <label className="mb-1 block text-[11px] font-semibold text-[#5c6a6e]">Select Target Job</label>
-            <select value={genJobId} onChange={(e) => setGenJobId(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs">
-              {(searchedJobs || jobs).map((j) => <option key={j.id} value={j.id}>{j.title} — {j.company} [{j.source || 'Direct'}] ({j.match?.overallScore ?? 0}%)</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#5c6a6e]">Tone</label>
-            <select value={tone} onChange={(e) => setTone(e.target.value)} className="rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs">
-              <option>Confident</option><option>Technical</option><option>Concise</option><option>Story-driven</option>
-            </select>
-          </div>
-          <button onClick={() => handlePrepare()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white">
-            <Sparkles className="h-3.5 w-3.5" /> Generate Package
-          </button>
-        </div>
       </Card>
 
-      {searchedJobs && (
+      {searchedJobs.length > 0 && (
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider font-mono text-[#5c6a6e]">
               Search Results ({searchedJobs.length}) · Sources: LinkedIn, Indeed, Naukri, Glassdoor, Wellfound
             </h3>
-            <button onClick={() => setSearchedJobs(null)} className="text-xs font-semibold text-[#5c6a6e] hover:text-[#11181a]">Hide</button>
+            <button onClick={() => onSearchedJobs?.([])} className="text-xs font-semibold text-[#5c6a6e] hover:text-[#11181a]">Hide</button>
           </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {searchedJobs.map((j) => (

@@ -23,6 +23,7 @@ export default function App() {
   const [page, setPage] = useState('dashboard');
   const [booting, setBooting] = useState(true);
   const [pendingAppJobId, setPendingAppJobId] = useState(null);
+  const [searchedJobs, setSearchedJobs] = useState([]);
   const [toast, setToast] = useState(null);
 
   const showToast = useCallback((msg, tone = 'ok') => {
@@ -87,8 +88,8 @@ export default function App() {
         {page === 'profile' && <Profile user={user} profile={profile} onRefresh={refreshAll} onToast={showToast} />}
         {page === 'resume-builder' && <ResumeBuilder user={user} profile={profile} onToast={showToast} />}
         {page === 'linkedin-analyzer' && <LinkedInAnalyzer user={user} onToast={showToast} />}
-        {page === 'jobs' && <Jobs onPrepareApp={(jid) => { setPendingAppJobId(jid); setPage('applications'); }} onRefresh={refreshAll} onToast={showToast} />}
-        {page === 'applications' && <Applications pendingJobId={pendingAppJobId} onClearPending={() => setPendingAppJobId(null)} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'jobs' && <Jobs searchedJobs={searchedJobs} onPrepareApp={(jid) => { setPendingAppJobId(jid); setPage('applications'); }} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'applications' && <Applications searchedJobs={searchedJobs} onSearchedJobs={setSearchedJobs} pendingJobId={pendingAppJobId} onClearPending={() => setPendingAppJobId(null)} onRefresh={refreshAll} onToast={showToast} />}
         {page === 'interviews' && <Interviews user={user} onRefresh={refreshAll} onToast={showToast} />}
         {page === 'analytics' && <CareerAnalytics analytics={analytics} onRefresh={refreshAll} onToast={showToast} />}
       </Layout>

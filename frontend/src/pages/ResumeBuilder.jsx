@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Download, Sparkles, CheckCircle2, AlertTriangle, RotateCcw } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, Sparkles, CheckCircle2, AlertTriangle, UploadCloud, X } from 'lucide-react';
 import { Badge, Card, PageHeader, ScoreRing } from '../components/UI';
 import { api } from '../api';
 
@@ -15,6 +15,13 @@ export default function ResumeBuilder({ user, profile, onToast }) {
 
   const [atsResult, setAtsResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [atsFile, setAtsFile] = useState(null);
+  const fileInputRef = useRef(null);
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
+  const [templateFormat, setTemplateFormat] = useState('classic');
+  const [fileFormat, setFileFormat] = useState('pdf');
+  const [downloading, setDownloading] = useState(false);
 
   function loadFromProfile() {
     if (!user && !profile) return;
@@ -49,20 +56,20 @@ export default function ResumeBuilder({ user, profile, onToast }) {
     loadFromProfile();
   }, [user?.id]);
 
+  function openAtsUploadPrompt() {
+    setShowUploadModal(true);
+  }
+
   async function runAtsCheck() {
+    if (!atsFile) {
+      onToast('Please upload a resume file first.', 'err');
+      return;
+    }
     setBusy(true);
     try {
-      const res = await api.checkResumeBuilderAts({
-        targetRole,
-        fullName,
-        education,
-        skills,
-        projects,
-        certifications,
-        experience,
-        achievements,
-      });
+      const res = await api.checkUploadedResumeAts(atsFile, targetRole);
       setAtsResult(res);
+      setShowUploadModal(false);
       onToast(`ATS Score: ${res.atsScore}/100`);
     } catch (err) {
       onToast(err.message, 'err');
@@ -90,14 +97,37 @@ export default function ResumeBuilder({ user, profile, onToast }) {
     achievements.trim() ? `ACHIEVEMENTS (OPTIONAL)\n${achievements.trim()}\n` : '',
   ].filter((line) => line !== '').join('\n');
 
-  function downloadResume() {
-    const blob = new Blob([formattedResume], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(fullName || 'Resume').replace(/\s+/g, '_')}_Resume.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  async function downloadResume() {
+    setDownloading(true);
+    try {
+      const blob = await api.downloadFormattedResume({
+        fullName,
+        targetRole,
+        email: user?.email || '',
+        phone: user?.phone || '',
+        location: user?.location || '',
+        education,
+        skills,
+        projects,
+        certifications,
+        experience,
+        achievements,
+        templateFormat,
+        fileFormat,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(fullName || 'Resume').replace(/\s+/g, '_')}_Resume.${fileFormat}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setShowDownloadModal(false);
+      onToast(`Downloaded ${fileFormat.toUpperCase()} resume (${templateFormat} template).`);
+    } catch (err) {
+      onToast(err.message, 'err');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   return (
@@ -107,13 +137,10 @@ export default function ResumeBuilder({ user, profile, onToast }) {
         description="Auto-filled from your profile. Edit any field freely, run the ATS Score Checker, and get targeted resume suggestions."
         actions={
           <div className="flex gap-2">
-            <button onClick={loadFromProfile} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4dad0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#fafbf9]">
-              <RotateCcw className="h-3.5 w-3.5" /> Sync from Profile
-            </button>
-            <button onClick={downloadResume} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4dad0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#fafbf9]">
+            <button onClick={() => setShowDownloadModal(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4dad0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#fafbf9]">
               <Download className="h-3.5 w-3.5" /> Download Resume
             </button>
-            <button onClick={runAtsCheck} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60">
+            <button onClick={openAtsUploadPrompt} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60">
               <Sparkles className="h-3.5 w-3.5" /> {busy ? 'Checking...' : 'ATS Score Checker'}
             </button>
           </div>
@@ -168,7 +195,7 @@ export default function ResumeBuilder({ user, profile, onToast }) {
           <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#11181a]">ATS Score Checker</h3>
-              <button onClick={runAtsCheck} disabled={busy} className="rounded-lg bg-[#0f171a] px-3 py-1.5 text-[11px] font-semibold text-white">
+              <button onClick={openAtsUploadPrompt} disabled={busy} className="rounded-lg bg-[#0f171a] px-3 py-1.5 text-[11px] font-semibold text-white">
                 {busy ? 'Scoring...' : 'Check ATS'}
               </button>
             </div>
@@ -178,7 +205,11 @@ export default function ResumeBuilder({ user, profile, onToast }) {
                 <div className="flex items-center gap-4">
                   <ScoreRing score={atsResult.atsScore} size={82} stroke={8} label="ATS Score" />
                   <div className="text-xs text-[#5c6a6e]">
-                    Evaluated for <strong className="text-[#11181a]">{targetRole || 'General Role'}</strong>.
+                    {atsResult.filename ? (
+                      <>Evaluated <strong className="text-[#11181a]">{atsResult.filename}</strong> for <strong className="text-[#11181a]">{targetRole || 'General Role'}</strong>.</>
+                    ) : (
+                      <>Evaluated for <strong className="text-[#11181a]">{targetRole || 'General Role'}</strong>.</>
+                    )}
                   </div>
                 </div>
 
@@ -221,6 +252,129 @@ export default function ResumeBuilder({ user, profile, onToast }) {
           </Card>
         </div>
       </div>
+
+      {showDownloadModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#11181a]">Download Resume</h3>
+              <button onClick={() => setShowDownloadModal(false)} className="text-[#5c6a6e] hover:text-[#11181a]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[#11181a]">Template Format</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  ['classic', 'Classic', 'Traditional serif'],
+                  ['modern', 'Modern', 'Teal accent header'],
+                  ['minimal', 'Minimal', 'Clean ATS layout'],
+                ].map(([id, title, desc]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTemplateFormat(id)}
+                    className={`rounded-xl border p-2.5 text-left transition ${templateFormat === id ? 'border-[#0f766e] bg-[#e6f4f2]' : 'border-[#d4dad0] bg-white hover:bg-[#fafbf9]'}`}
+                  >
+                    <div className="text-xs font-bold text-[#11181a]">{title}</div>
+                    <div className="text-[10px] text-[#5c6a6e] mt-0.5">{desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[#11181a]">Resume Format</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  ['docx', 'Word (.docx)'],
+                  ['pdf', 'PDF (.pdf)'],
+                  ['jpg', 'JPG (.jpg)'],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setFileFormat(id)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${fileFormat === id ? 'border-[#0f766e] bg-[#e6f4f2] text-[#0f5f59]' : 'border-[#d4dad0] bg-white text-[#2c383b] hover:bg-[#fafbf9]'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowDownloadModal(false)}
+                className="rounded-lg border border-[#d4dad0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#fafbf9]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={downloadResume}
+                disabled={downloading}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" /> {downloading ? 'Generating...' : 'Download'}
+              </button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {showUploadModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#11181a]">Upload Resume to Check ATS Score</h3>
+              <button onClick={() => setShowUploadModal(false)} className="text-[#5c6a6e] hover:text-[#11181a]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#5c6a6e]">
+              Upload your resume file (PDF, DOCX, TXT, or MD) to evaluate its ATS compatibility for <strong className="text-[#11181a]">{targetRole || 'General Role'}</strong>.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.docx,.txt,.md"
+              onChange={(e) => setAtsFile(e.target.files?.[0] || null)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full flex-col items-center rounded-xl border-2 border-dashed border-[#c7cec2] bg-[#fafbf9] p-6 hover:border-[#0f766e]"
+            >
+              <UploadCloud className="h-7 w-7 text-[#0f766e] mb-1.5" />
+              <span className="text-xs font-semibold text-[#11181a]">
+                {atsFile ? atsFile.name : 'Click to upload resume'}
+              </span>
+              <span className="text-[11px] text-[#5c6a6e] mt-0.5">Supports PDF, DOCX, TXT, MD</span>
+            </button>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(false)}
+                className="rounded-lg border border-[#d4dad0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#fafbf9]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={runAtsCheck}
+                disabled={!atsFile || busy}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> {busy ? 'Checking...' : 'Check ATS Score'}
+              </button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
