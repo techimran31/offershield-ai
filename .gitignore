@@ -1,0 +1,11 @@
+@"
+.env
+venv/
+backend/venv/
+frontend/node_modules/
+__pycache__/
+*.pyc
+backend/offershield.db
+backend/data/
+dist/
+"@ | Set-Content .gitignore

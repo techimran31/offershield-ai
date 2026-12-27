@@ -1,0 +1,106 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Layout } from './components/Layout';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Dashboard from './pages/Dashboard';
+import Profile from './pages/Profile';
+import Jobs from './pages/Jobs';
+import Applications from './pages/Applications';
+import Interviews from './pages/Interviews';
+import CareerAnalytics from './pages/CareerAnalytics';
+import ResumeBuilder from './pages/ResumeBuilder';
+import LinkedInAnalyzer from './pages/LinkedInAnalyzer';
+import { api, getToken, setToken } from './api';
+
+export default function App() {
+  const [authView, setAuthView] = useState('login');
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [aiStatus, setAiStatus] = useState(null);
+  const [page, setPage] = useState('dashboard');
+  const [booting, setBooting] = useState(true);
+  const [pendingAppJobId, setPendingAppJobId] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const showToast = useCallback((msg, tone = 'ok') => {
+    setToast({ msg, tone });
+    setTimeout(() => setToast((c) => (c?.msg === msg ? null : c)), 3500);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    try {
+      const [h, a] = await Promise.all([api.health(), api.getAnalytics()]);
+      setAiStatus(h.ai);
+      setUser(a.user);
+      setProfile(a.profile);
+      setAnalytics(a.analytics);
+      setLogs(a.logs || []);
+    } catch {
+      setToken('');
+      setUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      if (getToken()) await refreshAll();
+      setBooting(false);
+    })();
+  }, [refreshAll]);
+
+  if (booting) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f6f3] text-sm text-[#5c6a6e]">
+        Loading OfferShield AI...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return authView === 'register' ? (
+      <Register
+        onSuccess={async () => { await refreshAll(); setPage('profile'); }}
+        onGoLogin={() => setAuthView('login')}
+      />
+    ) : (
+      <Login
+        onSuccess={async () => { await refreshAll(); setPage('dashboard'); }}
+        onGoRegister={() => setAuthView('register')}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Layout
+        active={page}
+        onNavigate={setPage}
+        user={user}
+        readiness={analytics?.careerReadiness ?? 0}
+        aiStatus={aiStatus}
+        onLogout={() => { setToken(''); setUser(null); setAuthView('login'); }}
+      >
+        {page === 'dashboard' && <Dashboard user={user} profile={profile} analytics={analytics} logs={logs} onNavigate={setPage} />}
+        {page === 'profile' && <Profile user={user} profile={profile} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'resume-builder' && <ResumeBuilder user={user} profile={profile} onToast={showToast} />}
+        {page === 'linkedin-analyzer' && <LinkedInAnalyzer user={user} onToast={showToast} />}
+        {page === 'jobs' && <Jobs onPrepareApp={(jid) => { setPendingAppJobId(jid); setPage('applications'); }} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'applications' && <Applications pendingJobId={pendingAppJobId} onClearPending={() => setPendingAppJobId(null)} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'interviews' && <Interviews user={user} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'analytics' && <CareerAnalytics analytics={analytics} onRefresh={refreshAll} onToast={showToast} />}
+      </Layout>
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm">
+          <div className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium shadow-lg ${toast.tone === 'err' ? 'bg-[#fdecef] border-[#f4c0cb] text-[#881337]' : 'bg-[#0f171a] border-[#1f3235] text-white'}`}>
+            {toast.tone === 'err' ? <AlertTriangle className="h-4 w-4 text-[#be123c]" /> : <CheckCircle2 className="h-4 w-4 text-[#2dd4bf]" />}
+            {toast.msg}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

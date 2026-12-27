@@ -1,0 +1,56 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: offershield-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: offershield-backend
+  template:
+    metadata:
+      labels:
+        app: offershield-backend
+    spec:
+      containers:
+        - name: backend
+          image: offershield-backend:1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              value: "sqlite:///./data/offershield.db"
+            - name: FRONTEND_ORIGIN
+              value: "http://localhost:8080"
+          volumeMounts:
+            - name: database-storage
+              mountPath: /app/backend/data
+      volumes:
+        - name: database-storage
+          persistentVolumeClaim:
+            claimName: offershield-db-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: offershield-db-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: offershield-backend
+spec:
+  selector:
+    app: offershield-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP

@@ -1,0 +1,33 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: offershield-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: offershield-frontend
+  template:
+    metadata:
+      labels:
+        app: offershield-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: offershield-frontend:1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: offershield-frontend
+spec:
+  selector:
+    app: offershield-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+  type: NodePort
