@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import { Footer } from './Footer';
 
 const NAV = [
   { id: 'profile', code: 'M1·M2', label: 'Profile', icon: UserCheck },
@@ -188,6 +189,8 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
         <main className="mx-auto w-full max-w-[1340px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
+
+        <Footer maxWidthClass="max-w-[1340px]" />
       </div>
     </div>
   );
