@@ -22,7 +22,9 @@ async function req(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || data.error || `Request failed (${res.status})`);
+    const err = new Error(data.detail || data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
@@ -64,11 +66,27 @@ export const api = {
     req('/api/resume/text', { method: 'POST', body: JSON.stringify({ resumeText, filename }) }),
   reanalyzeResume: () => req('/api/resume/analyze', { method: 'POST' }),
   checkResumeBuilderAts: (payload) => req('/api/resume/ats-check', { method: 'POST', body: JSON.stringify(payload) }),
-  checkUploadedResumeAts: (file, targetRole = '') => {
+  checkUploadedResumeAts: async (file, targetRole = '') => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('targetRole', targetRole);
-    return req('/api/resume/ats-check-upload', { method: 'POST', body: fd });
+    try {
+      return await req('/api/resume/ats-check-upload', { method: 'POST', body: fd });
+    } catch (err) {
+      if (err.status !== 404) throw err;
+      // Fallback for older backend deployments without /api/resume/ats-check-upload.
+      const uploaded = await api.uploadResume(file);
+      const res = await api.checkResumeBuilderAts({
+        targetRole,
+        fullName: uploaded?.user?.fullName || '',
+        skills: (uploaded?.profile?.skills || []).map((s) => s.name).join(', '),
+        projects: uploaded?.user?.resumeText || '',
+      });
+      return {
+        ...res,
+        filename: uploaded?.user?.resumeFilename || file.name,
+      };
+    }
   },
   downloadFormattedResume: async (payload) => {
     const token = getToken();
