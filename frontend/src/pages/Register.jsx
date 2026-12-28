@@ -1,6 +1,18 @@
-import React, { useState } from 'react';
-import { ShieldCheck, UserPlus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ShieldCheck, UserPlus, Search, ChevronDown } from 'lucide-react';
 import { api, setToken } from '../api';
+
+const TARGET_ROLES = [
+  'Full-Stack Engineer',
+  'AI / ML Engineer',
+  'AI Engineer',
+  'Gen AI Engineer',
+  'Agentic AI Engineer',
+  'Backend Engineer',
+  'Frontend Engineer',
+  'Data Engineer',
+  'DevOps / Platform Engineer',
+];
 
 export default function Register({ onSuccess, onGoLogin }) {
   const [fullName, setFullName] = useState('');
@@ -9,8 +21,19 @@ export default function Register({ onSuccess, onGoLogin }) {
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
   const [targetRole, setTargetRole] = useState('Full-Stack Engineer');
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [roleQuery, setRoleQuery] = useState('');
+  const roleRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (roleRef.current && !roleRef.current.contains(e.target)) setRoleOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -58,19 +81,68 @@ export default function Register({ onSuccess, onGoLogin }) {
               <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Password *</label>
               <input required minLength={4} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 4 characters" className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-sm focus:border-[#0f766e] focus:outline-none" />
             </div>
-            <div>
+            <div className="relative" ref={roleRef}>
               <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Primary Target Role</label>
-              <select value={targetRole} onChange={(e) => setTargetRole(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-sm focus:border-[#0f766e] focus:outline-none">
-                <option>Full-Stack Engineer</option>
-                <option>AI / ML Engineer</option>
-                <option>AI Engineer</option>
-                <option>Gen AI Engineer</option>
-                <option>Agentic AI Engineer</option>
-                <option>Backend Engineer</option>
-                <option>Frontend Engineer</option>
-                <option>Data Engineer</option>
-                <option>DevOps / Platform Engineer</option>
-              </select>
+              <div className="relative flex items-center">
+                <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#7a868a]" />
+                <input
+                  value={roleOpen ? roleQuery : targetRole}
+                  onFocus={() => {
+                    setRoleQuery('');
+                    setRoleOpen(true);
+                  }}
+                  onChange={(e) => {
+                    setRoleQuery(e.target.value);
+                    setTargetRole(e.target.value);
+                    setRoleOpen(true);
+                  }}
+                  placeholder="Search or type target role..."
+                  className="w-full rounded-lg border border-[#d4dad0] bg-white pl-8 pr-8 py-2 text-sm text-[#11181a] focus:border-[#0f766e] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setRoleOpen((v) => !v)}
+                  className="absolute right-2 p-1 text-[#5c6a6e] hover:text-[#11181a]"
+                  aria-label="Toggle roles"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </div>
+              {roleOpen && (
+                <div className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-[#d4dad0] bg-white p-1.5 shadow-lg">
+                  <div className="max-h-48 overflow-y-auto space-y-0.5">
+                    {TARGET_ROLES.filter((r) => r.toLowerCase().includes(roleQuery.trim().toLowerCase())).map((role) => (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => {
+                          setTargetRole(role);
+                          setRoleOpen(false);
+                          setRoleQuery('');
+                        }}
+                        className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                          targetRole === role ? 'bg-[#e6f4f2] font-semibold text-[#0f5f59]' : 'text-[#2c383b] hover:bg-[#fafbf9]'
+                        }`}
+                      >
+                        {role}
+                      </button>
+                    ))}
+                    {roleQuery.trim() && !TARGET_ROLES.some((r) => r.toLowerCase() === roleQuery.trim().toLowerCase()) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTargetRole(roleQuery.trim());
+                          setRoleOpen(false);
+                          setRoleQuery('');
+                        }}
+                        className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#0f766e] hover:bg-[#e6f4f2]"
+                      >
+                        Use "{roleQuery.trim()}"
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Phone (optional)</label>
