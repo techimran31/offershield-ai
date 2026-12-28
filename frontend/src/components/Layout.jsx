@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ShieldCheck,
   UserCheck,
   Compass,
   Mic,
@@ -14,6 +13,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { Footer } from './Footer';
+import logo from '../assets/offershield-logo.jpg';
 
 const NAV = [
   { id: 'profile', code: 'M1·M2', label: 'Profile', icon: UserCheck },
@@ -38,18 +38,16 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
 
   const sidebar = (
     <div className="flex h-full flex-col bg-[#0f171a] text-[#d5dfdb]">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
         <button
           onClick={() => { onNavigate('profile'); setOpen(false); }}
-          className="flex items-center gap-3 text-left"
+          className="flex items-center rounded-lg bg-white px-2.5 py-1.5 shadow-xs text-left"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f766e] text-white">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="font-display text-sm font-bold text-white leading-tight">OfferShield AI</div>
-            <div className="font-mono text-[10px] uppercase tracking-widest text-[#5eead4]">11-Agent Career OS</div>
-          </div>
+          <img
+            src={logo}
+            alt="OfferShield AI"
+            className="h-7 w-auto object-contain"
+          />
         </button>
         <button className="lg:hidden text-[#8ea39d]" onClick={() => setOpen(false)}>
           <X className="h-4 w-4" />
