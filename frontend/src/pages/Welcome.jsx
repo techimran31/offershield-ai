@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ShieldCheck,
   ArrowRight,
   Compass,
   ScanSearch,
@@ -8,6 +7,7 @@ import {
   Rocket,
 } from 'lucide-react';
 import { Footer } from '../components/Footer';
+import logo from '../assets/offershield-logo.jpg';
 
 const HIGHLIGHTS = [
   {
@@ -48,18 +48,12 @@ export default function Welcome({ onSignIn }) {
       {/* Header */}
       <header className="relative z-10 border-b border-[#dce2d8] bg-[#f4f6f3]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0f766e] text-white shadow-xs">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="font-display text-sm font-bold text-[#11181a] leading-tight">
-                OfferShield AI
-              </div>
-              <div className="font-mono text-[10px] uppercase tracking-widest text-[#0f766e]">
-                11-Agent Career OS
-              </div>
-            </div>
+          <div className="flex items-center">
+            <img
+              src={logo}
+              alt="OfferShield AI"
+              className="h-9 sm:h-10 w-auto object-contain mix-blend-multiply"
+            />
           </div>
 
           <button
