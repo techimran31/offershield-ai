@@ -1,15 +1,30 @@
-import React, { useEffect, useState } from 'react';
-import { Sparkles, CheckCircle2, ShieldCheck, Download, Trash2, Search, ExternalLink } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Sparkles, CheckCircle2, ShieldCheck, ShieldAlert, Download, Trash2, Search, ExternalLink, ChevronDown } from 'lucide-react';
 import { Badge, Card, Modal, PageHeader, ScoreRing } from '../components/UI';
 import { api } from '../api';
 
-export default function Applications({ embedded = false, searchedJobs = [], onSearchedJobs, pendingJobId, onClearPending, onRefresh, onToast }) {
+const JOB_TITLES = [
+  'All Roles',
+  'AI Engineer',
+  'Gen AI Engineer',
+  'Agentic AI Engineer',
+  'Full-Stack Engineer',
+  'Backend Engineer',
+  'Frontend Engineer',
+  'Data Engineer',
+  'DevOps / Platform Engineer',
+];
+
+export default function Applications({ embedded = false, searchedJobs = [], onSearchedJobs, pendingJobId, onClearPending, onVerifyJob, onRefresh, onToast }) {
   const [apps, setApps] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [genJobId, setGenJobId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [popularRole, setPopularRole] = useState('All Roles');
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [roleFilter, setRoleFilter] = useState('');
+  const roleMenuRef = useRef(null);
   const [searching, setSearching] = useState(false);
   const [tone, setTone] = useState('Confident');
   const [tab, setTab] = useState('resume');
@@ -32,6 +47,15 @@ export default function Applications({ embedded = false, searchedJobs = [], onSe
   }
 
   useEffect(() => { load().catch((e) => onToast(e.message, 'err')); }, []);
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (roleMenuRef.current && !roleMenuRef.current.contains(e.target)) {
+        setRoleMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
   useEffect(() => {
     if (pendingJobId) {
       setGenJobId(pendingJobId);
@@ -125,26 +149,64 @@ export default function Applications({ embedded = false, searchedJobs = [], onSe
               />
             </div>
           </div>
-          <div className="min-w-[200px]">
-            <label className="mb-1 block text-[11px] font-semibold text-[#5c6a6e]">Popular Job Title</label>
-            <select
-              value={popularRole}
-              onChange={(e) => {
-                setPopularRole(e.target.value);
-                if (e.target.value !== 'All Roles' && !searchQuery) setSearchQuery(e.target.value);
-              }}
-              className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs"
+          <div className="min-w-[220px] relative" ref={roleMenuRef}>
+            <label className="mb-1 block text-[11px] font-semibold text-[#5c6a6e]">Select Job Title</label>
+            <button
+              type="button"
+              onClick={() => setRoleMenuOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs text-left text-[#11181a] hover:border-[#0f766e]"
             >
-              <option>All Roles</option>
-              <option>AI Engineer</option>
-              <option>Gen AI Engineer</option>
-              <option>Agentic AI Engineer</option>
-              <option>Full-Stack Engineer</option>
-              <option>Backend Engineer</option>
-              <option>Frontend Engineer</option>
-              <option>Data Engineer</option>
-              <option>DevOps / Platform Engineer</option>
-            </select>
+              <span className="truncate">{popularRole}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#5c6a6e]" />
+            </button>
+            {roleMenuOpen && (
+              <div className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-[#d4dad0] bg-white p-2 shadow-lg space-y-1.5">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-[#7a868a]" />
+                  <input
+                    autoFocus
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                    placeholder="Search job title..."
+                    className="w-full rounded-lg border border-[#d4dad0] pl-8 pr-2.5 py-1.5 text-xs focus:border-[#0f766e] focus:outline-none"
+                  />
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-0.5">
+                  {JOB_TITLES.filter((t) => t.toLowerCase().includes(roleFilter.trim().toLowerCase())).map((title) => (
+                    <button
+                      key={title}
+                      type="button"
+                      onClick={() => {
+                        setPopularRole(title);
+                        if (title !== 'All Roles' && !searchQuery) setSearchQuery(title);
+                        setRoleMenuOpen(false);
+                        setRoleFilter('');
+                      }}
+                      className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                        popularRole === title ? 'bg-[#e6f4f2] font-semibold text-[#0f5f59]' : 'text-[#2c383b] hover:bg-[#fafbf9]'
+                      }`}
+                    >
+                      {title}
+                    </button>
+                  ))}
+                  {roleFilter.trim() && !JOB_TITLES.some((t) => t.toLowerCase() === roleFilter.trim().toLowerCase()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const customTitle = roleFilter.trim();
+                        setPopularRole(customTitle);
+                        if (!searchQuery) setSearchQuery(customTitle);
+                        setRoleMenuOpen(false);
+                        setRoleFilter('');
+                      }}
+                      className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#0f766e] hover:bg-[#e6f4f2]"
+                    >
+                      Use "{roleFilter.trim()}"
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
           <button
             type="submit"
@@ -175,17 +237,31 @@ export default function Applications({ embedded = false, searchedJobs = [], onSe
                   <div className="text-sm font-bold text-[#11181a]">{j.title}</div>
                   <div className="text-xs text-[#5c6a6e]">{j.company} · {j.location}</div>
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#eef0eb]">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#eef0eb]">
                   {j.url ? (
-                    <a href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f766e] hover:underline">
-                      <ExternalLink className="h-3 w-3" /> {j.source || 'Source'}
+                    <a
+                      href={j.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0d645d]"
+                    >
+                      <ExternalLink className="h-3 w-3" /> Apply
                     </a>
-                  ) : <span />}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setGenJobId(j.id); handlePrepare(j.id, tone); }}
+                      className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0d645d]"
+                    >
+                      Apply
+                    </button>
+                  )}
                   <button
-                    onClick={() => { setGenJobId(j.id); handlePrepare(j.id, tone); }}
-                    className="rounded-lg bg-[#0f766e] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0d645d]"
+                    type="button"
+                    onClick={() => onVerifyJob?.(j)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#f4c0cb] bg-[#fdecef] px-3 py-1.5 text-[11px] font-semibold text-[#a61b39] hover:bg-[#fbd9e0]"
                   >
-                    Select & Prepare
+                    <ShieldAlert className="h-3 w-3" /> Verify
                   </button>
                 </div>
               </div>

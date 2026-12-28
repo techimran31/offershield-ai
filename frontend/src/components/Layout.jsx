@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ShieldCheck,
-  LayoutDashboard,
   UserCheck,
   Compass,
   Mic,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 
 const NAV = [
-  { id: 'dashboard', code: 'OS', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'profile', code: 'M1·M2', label: 'Profile', icon: UserCheck },
   { id: 'resume-builder', code: 'RB', label: 'Resume Builder', icon: FileText },
   { id: 'linkedin-analyzer', code: 'LI', label: 'LinkedIn Analyzer', icon: Linkedin },
@@ -42,7 +40,7 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
     <div className="flex h-full flex-col bg-[#0f171a] text-[#d5dfdb]">
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
         <button
-          onClick={() => { onNavigate('dashboard'); setOpen(false); }}
+          onClick={() => { onNavigate('profile'); setOpen(false); }}
           className="flex items-center gap-3 text-left"
         >
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f766e] text-white">

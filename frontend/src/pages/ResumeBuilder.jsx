@@ -192,15 +192,12 @@ export default function ResumeBuilder({ user, profile, onToast }) {
         </Card>
 
         <div className="space-y-5 lg:col-span-5">
-          <Card className="p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#11181a]">ATS Score Checker</h3>
-              <button onClick={openAtsUploadPrompt} disabled={busy} className="rounded-lg bg-[#0f171a] px-3 py-1.5 text-[11px] font-semibold text-white">
-                {busy ? 'Scoring...' : 'Check ATS'}
-              </button>
-            </div>
-
-            {atsResult ? (
+          {atsResult && (
+            <Card className="p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#11181a]">ATS Score Result</h3>
+                <button onClick={() => setAtsResult(null)} className="text-xs font-semibold text-[#5c6a6e] hover:text-[#11181a]">Clear</button>
+              </div>
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
                   <ScoreRing score={atsResult.atsScore} size={82} stroke={8} label="ATS Score" />
@@ -239,10 +236,8 @@ export default function ResumeBuilder({ user, profile, onToast }) {
                   ))}
                 </div>
               </div>
-            ) : (
-              <p className="text-xs text-[#5c6a6e]">Click <strong>ATS Score Checker</strong> to score your resume and get tailored update suggestions.</p>
-            )}
-          </Card>
+            </Card>
+          )}
 
           <Card className="p-5 space-y-2">
             <h3 className="text-sm font-bold text-[#11181a]">Live Resume Preview</h3>

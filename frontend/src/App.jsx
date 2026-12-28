@@ -3,7 +3,6 @@ import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Layout } from './components/Layout';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Jobs from './pages/Jobs';
 import Interviews from './pages/Interviews';
@@ -19,7 +18,7 @@ export default function App() {
   const [analytics, setAnalytics] = useState(null);
   const [logs, setLogs] = useState([]);
   const [aiStatus, setAiStatus] = useState(null);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState('profile');
   const [booting, setBooting] = useState(true);
   const [pendingAppJobId, setPendingAppJobId] = useState(null);
   const [searchedJobs, setSearchedJobs] = useState([]);
@@ -67,7 +66,7 @@ export default function App() {
       />
     ) : (
       <Login
-        onSuccess={async () => { await refreshAll(); setPage('dashboard'); }}
+        onSuccess={async () => { await refreshAll(); setPage('profile'); }}
         onGoRegister={() => setAuthView('register')}
       />
     );
@@ -83,7 +82,6 @@ export default function App() {
         aiStatus={aiStatus}
         onLogout={() => { setToken(''); setUser(null); setAuthView('login'); }}
       >
-        {page === 'dashboard' && <Dashboard user={user} profile={profile} analytics={analytics} logs={logs} onNavigate={setPage} />}
         {page === 'profile' && <Profile user={user} profile={profile} onRefresh={refreshAll} onToast={showToast} />}
         {page === 'resume-builder' && <ResumeBuilder user={user} profile={profile} onToast={showToast} />}
         {page === 'linkedin-analyzer' && <LinkedInAnalyzer user={user} onToast={showToast} />}

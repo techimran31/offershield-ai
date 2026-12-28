@@ -296,10 +296,10 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
 
           <div className="space-y-4">
             <Card className="p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-bold"><Github className="h-4 w-4" /> GitHub Agent</div>
+              <div className="flex items-center gap-2 text-sm font-bold"><Github className="h-4 w-4" /> GitHub</div>
               <div className="flex gap-2">
                 <input value={ghUser} onChange={(e) => setGhUser(e.target.value)} placeholder="username or github.com/username" className="flex-1 rounded-lg border border-[#d4dad0] px-3 py-2 text-xs" />
-                <button onClick={syncGH} disabled={busy === 'gh'} className="rounded-lg bg-[#0f171a] px-3.5 py-2 text-xs font-semibold text-white">{busy === 'gh' ? 'Syncing...' : 'Sync'}</button>
+                <button onClick={syncGH} disabled={busy === 'gh'} className="rounded-lg bg-[#0f171a] px-3.5 py-2 text-xs font-semibold text-white">{busy === 'gh' ? 'Saving...' : 'Save'}</button>
               </div>
               {user?.githubConnected && (
                 <div className="rounded-lg bg-[#fafbf9] border border-[#e1e5dd] p-3 text-xs">
@@ -309,12 +309,13 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
             </Card>
 
             <Card className="p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-bold"><Linkedin className="h-4 w-4 text-[#0a66c2]" /> LinkedIn Agent</div>
-              <input value={liUrl} onChange={(e) => setLiUrl(e.target.value)} placeholder="https://www.linkedin.com/in/handle" className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-xs" />
-              <textarea rows={4} value={liSummary} onChange={(e) => setLiSummary(e.target.value)} placeholder="Optional: paste LinkedIn About/Experience text..." className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-xs" />
-              <button onClick={syncLI} disabled={busy === 'li'} className="rounded-lg border border-[#0a66c2]/30 bg-[#edf3fe] px-3.5 py-1.5 text-xs font-semibold text-[#0a66c2]">
-                {busy === 'li' ? 'Processing...' : 'Connect LinkedIn'}
-              </button>
+              <div className="flex items-center gap-2 text-sm font-bold"><Linkedin className="h-4 w-4 text-[#0a66c2]" /> LinkedIn</div>
+              <div className="flex gap-2">
+                <input value={liUrl} onChange={(e) => setLiUrl(e.target.value)} placeholder="https://www.linkedin.com/in/handle" className="flex-1 rounded-lg border border-[#d4dad0] px-3 py-2 text-xs" />
+                <button onClick={syncLI} disabled={busy === 'li'} className="rounded-lg border border-[#0a66c2]/30 bg-[#edf3fe] px-3.5 py-2 text-xs font-semibold text-[#0a66c2]">
+                  {busy === 'li' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
             </Card>
 
             <Card className="p-5 space-y-3">
@@ -349,9 +350,6 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
                   {user.portfolioUrl}
                 </a>
               )}
-              <p className="text-[11px] text-[#5c6a6e]">
-                Leave blank to skip. When saved, it is automatically added to your tailored resumes in Module 4.
-              </p>
             </Card>
           </div>
         </div>

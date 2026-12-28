@@ -51,6 +51,22 @@ export default function Jobs({
     loadReports();
   }, []);
 
+  function openScamCheck(job) {
+    setScanForm({
+      jobId: job.id,
+      companyName: job.company || '',
+      jobTitle: job.title || '',
+      jobUrl: job.url || '',
+      companyUrl: job.companyDomain || job.url || '',
+      recruiterEmail: job.recruiterEmail || '',
+      offeredSalary: job.salaryMin ? `$${job.salaryMin.toLocaleString()} - $${job.salaryMax.toLocaleString()}` : '',
+      jobDescription: job.description || '',
+      recruiterMessage: '',
+    });
+    setMode('scam');
+    onToast(`Loaded "${job.title}" into Verification Agent.`);
+  }
+
   async function handleScan(e) {
     e.preventDefault();
     setBusy(true);
@@ -97,6 +113,7 @@ export default function Jobs({
           onSearchedJobs={onSearchedJobs}
           pendingJobId={pendingJobId}
           onClearPending={onClearPending}
+          onVerifyJob={openScamCheck}
           onRefresh={onRefresh}
           onToast={onToast}
         />
