@@ -8,7 +8,6 @@ import {
   LogOut,
   Menu,
   X,
-  Cpu,
   FileText,
   Linkedin,
   ChevronDown,
@@ -73,9 +72,6 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
                 >
                   <Mic className={`h-4 w-4 shrink-0 ${isInterviewActive ? 'text-[#2dd4bf]' : 'text-[#6c827c]'}`} />
                   <span className="flex-1 truncate">AI Interview Coach</span>
-                  <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${isInterviewActive ? 'bg-[#0f766e] text-white' : 'bg-white/6 text-[#7d938d]'}`}>
-                    M5
-                  </span>
                   {coachOpen ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#7d938d]" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#7d938d]" />}
                 </button>
                 {coachOpen && (
@@ -122,9 +118,6 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
             >
               <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#2dd4bf]' : 'text-[#6c827c]'}`} />
               <span className="flex-1 truncate">{item.label}</span>
-              <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${isActive ? 'bg-[#0f766e] text-white' : 'bg-white/6 text-[#7d938d]'}`}>
-                {item.code}
-              </span>
             </button>
           );
         })}
@@ -184,10 +177,11 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
               OfferShield AI <span className="font-mono text-xs font-medium text-[#0f766e]">/ {activeLabel}</span>
             </span>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#e1e5dd] bg-[#f8faf7] px-3 py-1 text-[11px] font-medium text-[#2c383b]">
-            <Cpu className="h-3.5 w-3.5 text-[#0f766e]" />
-            <span>{aiStatus?.label || 'Local Multi-Agent Engine'}</span>
-            <span className="h-1.5 w-1.5 rounded-full bg-[#0f766e]" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#e1e5dd] bg-[#f8faf7] px-3 py-1 text-[11px] font-semibold text-[#11181a]">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f766e] font-mono text-[9px] font-bold text-white">
+              {user?.avatarInitials || 'OS'}
+            </span>
+            <span>{user?.fullName || 'Candidate'}</span>
           </div>
         </header>
 

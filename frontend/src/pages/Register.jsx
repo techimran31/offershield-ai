@@ -58,7 +58,6 @@ export default function Register({ onSuccess, onGoLogin }) {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[#0f766e] font-semibold">Module 1 · AI Candidate Registration</div>
             <h1 className="text-xl font-bold text-[#11181a]">Create Your OfferShield Profile</h1>
           </div>
         </div>

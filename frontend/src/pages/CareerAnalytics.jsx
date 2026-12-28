@@ -54,7 +54,7 @@ export default function CareerAnalytics({ analytics }) {
         </Card>
 
         <Card className="p-5">
-          <h3 className="text-sm font-bold mb-3">Application Pipeline Funnel (M4)</h3>
+          <h3 className="text-sm font-bold mb-3">Application Pipeline Funnel</h3>
           <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stageData}>

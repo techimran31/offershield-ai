@@ -94,13 +94,13 @@ export default function Jobs({
               onClick={() => setMode('discover')}
               className={`rounded-lg px-3.5 py-2 text-xs font-semibold ${mode === 'discover' ? 'bg-[#0f171a] text-white' : 'bg-white border border-[#d4dad0] text-[#2c383b]'}`}
             >
-              M3 · Job Discovery
+              Job Discovery
             </button>
             <button
               onClick={() => setMode('scam')}
               className={`rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 ${mode === 'scam' ? 'bg-[#be123c] text-white' : 'bg-white border border-[#d4dad0] text-[#2c383b]'}`}
             >
-              <ShieldAlert className="h-3.5 w-3.5" /> M6 · Scam Investigation
+              <ShieldAlert className="h-3.5 w-3.5" /> Scam Investigation
             </button>
           </div>
         }
