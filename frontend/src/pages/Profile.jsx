@@ -9,6 +9,7 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
   const [busy, setBusy] = useState('');
 
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
   const [headline, setHeadline] = useState('');
@@ -36,6 +37,7 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
   useEffect(() => {
     if (!user) return;
     setFullName(user.fullName || '');
+    setEmail(user.email || '');
     setPhone(user.phone || '');
     setLocation(user.location || '');
     setHeadline(user.headline || '');
@@ -60,7 +62,7 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
     setBusy('save');
     try {
       await api.updateProfile({
-        fullName, phone, location, headline, bio, portfolioUrl,
+        fullName, email, phone, location, headline, bio, portfolioUrl,
         preferences: {
           ...user?.preferences,
           targetRoles: targetRoles.split(',').map((s) => s.trim()).filter(Boolean),
@@ -252,7 +254,7 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
         <Card className="p-6 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className="mb-1 block text-xs font-semibold">Full Name</label><input value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-sm" /></div>
-            <div><label className="mb-1 block text-xs font-semibold">Email</label><input disabled value={user?.email || ''} className="w-full rounded-lg border border-[#e1e5dd] bg-[#f4f6f3] px-3 py-2 text-sm text-[#5c6a6e]" /></div>
+            <div><label className="mb-1 block text-xs font-semibold">Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-xs font-semibold">Phone</label><input value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-xs font-semibold">Location</label><input value={location} onChange={(e) => setLocation(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-sm" /></div>
           </div>

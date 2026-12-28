@@ -37,6 +37,7 @@ router = APIRouter(prefix="/api/profile", tags=["Profile & Analytics"])
 
 class ProfileUpdate(BaseModel):
     fullName: Optional[str] = None
+    email: Optional[str] = None
     phone: Optional[str] = None
     location: Optional[str] = None
     headline: Optional[str] = None
@@ -86,6 +87,14 @@ def update_profile(payload: ProfileUpdate, user: User = Depends(get_current_user
     if payload.fullName is not None and payload.fullName.strip():
         user.full_name = payload.fullName.strip()
         user.avatar_initials = profile_agent.get_initials(user.full_name)
+    if payload.email is not None:
+        clean_email = payload.email.strip().lower()
+        if not clean_email or "@" not in clean_email:
+            raise HTTPException(status_code=400, detail="Valid email is required")
+        existing = db.query(User).filter(User.email == clean_email, User.id != user.id).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email is already in use by another account")
+        user.email = clean_email
     if payload.phone is not None:
         user.phone = payload.phone
     if payload.location is not None:
