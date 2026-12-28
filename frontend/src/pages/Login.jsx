@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { api, setToken } from '../api';
+import logo from '../assets/offershield-logo.jpg';
 
 export default function Login({ onSuccess, onGoRegister }) {
   const [email, setEmail] = useState('alex@offershield.ai');
@@ -27,29 +28,23 @@ export default function Login({ onSuccess, onGoRegister }) {
     <div className="min-h-screen bg-[#0f171a] flex items-center justify-center p-4">
       <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl lg:grid-cols-2">
         {/* Left brand panel */}
-        <div className="bg-gradient-to-br from-[#0f171a] via-[#132528] to-[#0f514b] p-8 text-white flex flex-col justify-between">
+        <div className="bg-gradient-to-br from-[#0f171a] via-[#132528] to-[#0f514b] p-8 text-white flex flex-col justify-center">
           <div>
-            <div className="flex items-center gap-2.5 mb-8">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f766e]">
-                <ShieldCheck className="h-5.5 w-5.5" />
-              </div>
-              <div>
-                <div className="font-display text-base font-bold">OfferShield AI</div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-[#5eead4]">Career Intelligence & Job Security</div>
-              </div>
+            <div className="inline-flex items-center rounded-xl bg-white px-3.5 py-2 shadow-xs mb-8">
+              <img
+                src={logo}
+                alt="OfferShield AI"
+                className="h-8 w-auto object-contain"
+              />
             </div>
             <h1 className="text-2xl font-bold leading-tight">
-              Your career, protected by 11 specialized AI agents.
+              Build Your Dream Career with{' '}
+              <span className="text-[#2dd4bf]">AI-Powered</span> Protection.
             </h1>
             <p className="mt-3 text-sm text-[#b4c8c2] leading-relaxed">
-              From resume intelligence and match-ranked discovery to human-approved applications, mock interviews, and real-time scam forensics.
+              Smarter guidance for job seekers — from resume optimization to
+              interview preparation and real-time scam protection.
             </p>
-          </div>
-          <div className="mt-8 rounded-xl border border-white/10 bg-white/5 p-3.5 text-xs text-[#cde0da]">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#5eead4] mb-1">
-              <Sparkles className="h-3 w-3" /> Demo Candidate Ready
-            </div>
-            Email: <strong className="text-white">alex@offershield.ai</strong> · Password: <strong className="text-white">demo1234</strong>
           </div>
         </div>
 
