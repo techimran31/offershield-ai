@@ -14,7 +14,7 @@ export default function Dashboard({ user, profile, analytics, logs = [], onNavig
     { id: 'profile', code: 'M1·M2', title: 'Candidate Profile & Resume Intelligence', icon: UserCheck, metric: `${profile?.atsScore ?? 0}/100`, sub: `${profile?.skills?.length ?? 0} skills extracted`, tone: (profile?.atsScore ?? 0) >= 75 ? 'teal' : 'amber' },
     { id: 'jobs', code: 'M3', title: 'Autonomous Job Discovery', icon: Compass, metric: 'Live', sub: 'Weighted skill & preference matching', tone: 'teal' },
     { id: 'jobs', code: 'M6', title: 'Job Scam Investigation', icon: ShieldAlert, metric: `${analytics?.safety?.highRiskFlagged ?? 0} flagged`, sub: `${analytics?.safety?.investigationsCount ?? 0} forensic reports`, tone: (analytics?.safety?.highRiskFlagged ?? 0) > 0 ? 'crimson' : 'teal' },
-    { id: 'applications', code: 'M4', title: 'AI Job Application Assistant', icon: Send, metric: `${analytics?.pipeline?.total ?? 0}`, sub: `${analytics?.pipeline?.stageCounts?.drafted ?? 0} pending approval`, tone: (analytics?.pipeline?.stageCounts?.drafted ?? 0) > 0 ? 'amber' : 'teal' },
+    { id: 'jobs', code: 'M4', title: 'AI Job Application Assistant', icon: Send, metric: `${analytics?.pipeline?.total ?? 0}`, sub: `${analytics?.pipeline?.stageCounts?.drafted ?? 0} pending approval`, tone: (analytics?.pipeline?.stageCounts?.drafted ?? 0) > 0 ? 'amber' : 'teal' },
     { id: 'interviews', code: 'M5', title: 'AI Mock Interview Academy', icon: Mic, metric: analytics?.interviews?.averageScore ? `${analytics.interviews.averageScore}/100` : '—', sub: `${analytics?.interviews?.totalCompleted ?? 0} completed sessions`, tone: 'teal' },
     { id: 'analytics', code: 'M7', title: 'Personal Career Growth', icon: TrendingUp, metric: `${analytics?.careerReadiness ?? 0}%`, sub: `Response rate ${analytics?.pipeline?.responseRate ?? 0}%`, tone: 'teal' },
   ];
@@ -43,7 +43,7 @@ export default function Dashboard({ user, profile, analytics, logs = [], onNavig
               <button onClick={() => onNavigate('interviews')} className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10">
                 Start Mock Interview
               </button>
-              <button onClick={() => onNavigate('applications')} className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10">
+              <button onClick={() => onNavigate('jobs')} className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10">
                 Review Pending Approvals
               </button>
             </div>

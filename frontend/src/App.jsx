@@ -6,7 +6,6 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Jobs from './pages/Jobs';
-import Applications from './pages/Applications';
 import Interviews from './pages/Interviews';
 import CareerAnalytics from './pages/CareerAnalytics';
 import ResumeBuilder from './pages/ResumeBuilder';
@@ -88,9 +87,18 @@ export default function App() {
         {page === 'profile' && <Profile user={user} profile={profile} onRefresh={refreshAll} onToast={showToast} />}
         {page === 'resume-builder' && <ResumeBuilder user={user} profile={profile} onToast={showToast} />}
         {page === 'linkedin-analyzer' && <LinkedInAnalyzer user={user} onToast={showToast} />}
-        {page === 'jobs' && <Jobs searchedJobs={searchedJobs} onPrepareApp={(jid) => { setPendingAppJobId(jid); setPage('applications'); }} onRefresh={refreshAll} onToast={showToast} />}
-        {page === 'applications' && <Applications searchedJobs={searchedJobs} onSearchedJobs={setSearchedJobs} pendingJobId={pendingAppJobId} onClearPending={() => setPendingAppJobId(null)} onRefresh={refreshAll} onToast={showToast} />}
-        {page === 'interviews' && <Interviews user={user} onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'jobs' && (
+          <Jobs
+            searchedJobs={searchedJobs}
+            onSearchedJobs={setSearchedJobs}
+            pendingJobId={pendingAppJobId}
+            onClearPending={() => setPendingAppJobId(null)}
+            onRefresh={refreshAll}
+            onToast={showToast}
+          />
+        )}
+        {page === 'interviews' && <Interviews user={user} initialView="start" onRefresh={refreshAll} onToast={showToast} />}
+        {page === 'my-interviews' && <Interviews user={user} initialView="history" onRefresh={refreshAll} onToast={showToast} />}
         {page === 'analytics' && <CareerAnalytics analytics={analytics} onRefresh={refreshAll} onToast={showToast} />}
       </Layout>
 

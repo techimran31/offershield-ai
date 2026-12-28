@@ -15,7 +15,7 @@ import {
 import { Badge, Card, PageHeader, ScoreRing } from '../components/UI';
 import { api } from '../api';
 
-export default function Interviews({ user, onRefresh, onToast }) {
+export default function Interviews({ user, initialView = 'start', onRefresh, onToast }) {
   const fileRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -49,6 +49,11 @@ export default function Interviews({ user, onRefresh, onToast }) {
     setSessions(res.interviews || []);
   }
   useEffect(() => { load().catch((e) => onToast(e.message, 'err')); }, []);
+
+  useEffect(() => {
+    setActive(null);
+    setLastEval(null);
+  }, [initialView]);
 
   useEffect(() => {
     if (user?.headline && !jobTitle) setJobTitle(user.headline);
@@ -266,104 +271,117 @@ export default function Interviews({ user, onRefresh, onToast }) {
 
       {!active ? (
         <div className="space-y-5">
-          <Card className="p-6 space-y-5">
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ['Technical', 'Technical Video Interview', 'Live camera & voice Q&A with score & improvement feedback'],
-                ['HR', 'HR Video Interview', 'Behavioral STAR video interview with score & coaching'],
-                ['CRT', 'CRT Mock Exam', '3 Sections: Arithmetic (30M), Verbal (20M) & DSA 5 Programs (50M)'],
-              ].map(([id, title, desc]) => (
-                <button
-                  key={id}
-                  onClick={() => setTrack(id)}
-                  className={`rounded-xl border p-4 text-left transition ${track === id ? 'border-[#0f766e] bg-[#e6f4f2] ring-1 ring-[#0f766e]/30' : 'border-[#e1e5dd] bg-[#fafbf9] hover:bg-white'}`}
-                >
-                  <div className="text-sm font-bold text-[#11181a]">{title}</div>
-                  <div className="text-[11px] text-[#5c6a6e] mt-0.5">{desc}</div>
-                </button>
-              ))}
-            </div>
+          {initialView !== 'history' && (
+            <Card className="p-6 space-y-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  ['Technical', 'Technical Video Interview', 'Live camera & voice Q&A with score & improvement feedback'],
+                  ['HR', 'HR Video Interview', 'Behavioral STAR video interview with score & coaching'],
+                  ['CRT', 'CRT Mock Exam', '3 Sections: Arithmetic (30M), Verbal (20M) & DSA 5 Programs (50M)'],
+                ].map(([id, title, desc]) => (
+                  <button
+                    key={id}
+                    onClick={() => setTrack(id)}
+                    className={`rounded-xl border p-4 text-left transition ${track === id ? 'border-[#0f766e] bg-[#e6f4f2] ring-1 ring-[#0f766e]/30' : 'border-[#e1e5dd] bg-[#fafbf9] hover:bg-white'}`}
+                  >
+                    <div className="text-sm font-bold text-[#11181a]">{title}</div>
+                    <div className="text-[11px] text-[#5c6a6e] mt-0.5">{desc}</div>
+                  </button>
+                ))}
+              </div>
 
-            <div className="grid gap-3 sm:grid-cols-4 items-end border-t border-[#eef0eb] pt-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Job Title</label>
-                <input
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="e.g., AI Engineer"
-                  className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-xs focus:border-[#0f766e] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Interview Level</label>
-                <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs">
-                  <option>Beginner</option>
-                  <option>Intermediate</option>
-                  <option>Advanced</option>
-                </select>
-              </div>
-              {track === 'CRT' ? (
+              <div className="grid gap-3 sm:grid-cols-4 items-end border-t border-[#eef0eb] pt-4">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#2c383b]">DSA Language</label>
-                  <select value={dsaLanguage} onChange={(e) => setDsaLanguage(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs">
-                    <option value="C">C</option>
-                    <option value="C++">C++</option>
-                    <option value="Java">Java</option>
-                    <option value="Python">Python</option>
+                  <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Job Title</label>
+                  <input
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="e.g., AI Engineer"
+                    className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-xs focus:border-[#0f766e] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Interview Level</label>
+                  <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs">
+                    <option>Beginner</option>
+                    <option>Intermediate</option>
+                    <option>Advanced</option>
                   </select>
                 </div>
-              ) : (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Resume (Optional)</label>
-                  <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md" onChange={handleResumeUpload} className="hidden" />
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={uploading}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs font-semibold hover:border-[#0f766e]"
-                  >
-                    <UploadCloud className="h-3.5 w-3.5 text-[#0f766e]" />
-                    {uploading ? 'Uploading...' : user?.resumeFilename ? 'Update Resume' : 'Upload Resume'}
-                  </button>
+                {track === 'CRT' ? (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#2c383b]">DSA Language</label>
+                    <select value={dsaLanguage} onChange={(e) => setDsaLanguage(e.target.value)} className="w-full rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs">
+                      <option value="C">C</option>
+                      <option value="C++">C++</option>
+                      <option value="Java">Java</option>
+                      <option value="Python">Python</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Resume (Optional)</label>
+                    <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md" onChange={handleResumeUpload} className="hidden" />
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      disabled={uploading}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#d4dad0] bg-white px-3 py-2 text-xs font-semibold hover:border-[#0f766e]"
+                    >
+                      <UploadCloud className="h-3.5 w-3.5 text-[#0f766e]" />
+                      {uploading ? 'Uploading...' : user?.resumeFilename ? 'Update Resume' : 'Upload Resume'}
+                    </button>
+                  </div>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => start()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60"
+                >
+                  <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start CRT Mock Exam' : 'Start Video Interview'}
+                </button>
+              </div>
+
+              {user?.resumeFilename && (
+                <div className="flex items-center gap-2 text-[11px] text-[#0f5f59]">
+                  <FileText className="h-3.5 w-3.5" /> Using resume: <strong>{user.resumeFilename}</strong>
                 </div>
               )}
-              <button
-                disabled={busy}
-                onClick={() => start()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60"
-              >
-                <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start CRT Mock Exam' : 'Start Video Interview'}
-              </button>
-            </div>
+            </Card>
+          )}
 
-            {user?.resumeFilename && (
-              <div className="flex items-center gap-2 text-[11px] text-[#0f5f59]">
-                <FileText className="h-3.5 w-3.5" /> Using resume: <strong>{user.resumeFilename}</strong>
-              </div>
-            )}
-          </Card>
-
-          <Card className="p-5">
-            <h3 className="text-sm font-bold mb-3">Session History ({sessions.length})</h3>
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#eef0eb] font-mono text-[10px] text-[#5c6a6e] uppercase">
-                  <th className="py-2">Track</th><th>Level</th><th>Status</th><th>Score</th><th>Feedback</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#f0f2ed]">
-                {sessions.map((s) => (
-                  <tr key={s.id}>
-                    <td className="py-2.5 font-semibold">{s.focusTopic || s.track}</td>
-                    <td>{s.difficulty}</td>
-                    <td><Badge tone={s.status === 'completed' ? 'teal' : 'amber'}>{s.status}</Badge></td>
-                    <td className="font-mono font-bold">{s.overallScore ?? '—'}</td>
-                    <td className="text-[#5c6a6e] max-w-md truncate">{s.feedbackSummary || 'In progress'}</td>
+          {initialView === 'history' && (
+            <Card className="p-5">
+              <h3 className="text-sm font-bold mb-3">My Interviews ({sessions.length})</h3>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#eef0eb] font-mono text-[10px] text-[#5c6a6e] uppercase">
+                    <th className="py-2">Track</th><th>Level</th><th>Status</th><th>Score</th><th>Feedback</th><th className="text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
+                </thead>
+                <tbody className="divide-y divide-[#f0f2ed]">
+                  {sessions.map((s) => (
+                    <tr key={s.id}>
+                      <td className="py-2.5 font-semibold">{s.focusTopic || s.track}</td>
+                      <td>{s.difficulty}</td>
+                      <td><Badge tone={s.status === 'completed' ? 'teal' : 'amber'}>{s.status}</Badge></td>
+                      <td className="font-mono font-bold">{s.overallScore ?? '—'}</td>
+                      <td className="text-[#5c6a6e] max-w-md truncate">{s.feedbackSummary || 'In progress'}</td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          onClick={() => setActive(s)}
+                          className="rounded-lg border border-[#d4dad0] bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-[#0f766e]"
+                        >
+                          {s.status === 'completed' ? 'Review' : 'Resume'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
         </div>
       ) : active.status === 'completed' ? (
         <Card className="p-8 space-y-6">

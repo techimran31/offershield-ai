@@ -4,7 +4,6 @@ import {
   LayoutDashboard,
   UserCheck,
   Compass,
-  Send,
   Mic,
   TrendingUp,
   LogOut,
@@ -13,6 +12,8 @@ import {
   Cpu,
   FileText,
   Linkedin,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 const NAV = [
@@ -21,13 +22,21 @@ const NAV = [
   { id: 'resume-builder', code: 'RB', label: 'Resume Builder', icon: FileText },
   { id: 'linkedin-analyzer', code: 'LI', label: 'LinkedIn Analyzer', icon: Linkedin },
   { id: 'jobs', code: 'M3·M6', label: 'Jobs & Scam Guard', icon: Compass },
-  { id: 'applications', code: 'M4', label: 'Applications', icon: Send },
   { id: 'interviews', code: 'M5', label: 'Mock Interviews', icon: Mic },
   { id: 'analytics', code: 'M7', label: 'Career Analytics', icon: TrendingUp },
 ];
 
 export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLogout, children }) {
   const [open, setOpen] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(true);
+
+  const isInterviewActive = active === 'interviews' || active === 'my-interviews';
+  const activeLabel =
+    active === 'interviews'
+      ? 'Start Mock Interview'
+      : active === 'my-interviews'
+      ? 'My Interviews'
+      : NAV.find((n) => n.id === active)?.label;
 
   const sidebar = (
     <div className="flex h-full flex-col bg-[#0f171a] text-[#d5dfdb]">
@@ -52,6 +61,55 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
       <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
         <div className="px-2 pb-1.5 font-mono text-[10px] uppercase tracking-widest text-[#5e746e]">Workspace</div>
         {NAV.map((item) => {
+          if (item.id === 'interviews') {
+            return (
+              <div key="ai-interview-coach" className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setCoachOpen((v) => !v)}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[13px] font-medium transition ${
+                    isInterviewActive
+                      ? 'bg-[#0f766e]/25 text-white ring-1 ring-[#2dd4bf]/40'
+                      : 'text-[#9eb2ac] hover:bg-white/6 hover:text-white'
+                  }`}
+                >
+                  <Mic className={`h-4 w-4 shrink-0 ${isInterviewActive ? 'text-[#2dd4bf]' : 'text-[#6c827c]'}`} />
+                  <span className="flex-1 truncate">AI Interview Coach</span>
+                  <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${isInterviewActive ? 'bg-[#0f766e] text-white' : 'bg-white/6 text-[#7d938d]'}`}>
+                    M5
+                  </span>
+                  {coachOpen ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#7d938d]" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#7d938d]" />}
+                </button>
+                {coachOpen && (
+                  <div className="ml-3 space-y-1 rounded-lg bg-white/[0.03] p-1.5 border border-white/5">
+                    <button
+                      type="button"
+                      onClick={() => { onNavigate('interviews'); setOpen(false); }}
+                      className={`flex w-full items-center rounded-md px-3 py-2 text-left text-[12px] font-medium transition ${
+                        active === 'interviews'
+                          ? 'bg-[#0f766e] text-white font-semibold'
+                          : 'text-[#9eb2ac] hover:bg-white/6 hover:text-white'
+                      }`}
+                    >
+                      Start Mock Interview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { onNavigate('my-interviews'); setOpen(false); }}
+                      className={`flex w-full items-center rounded-md px-3 py-2 text-left text-[12px] font-medium transition ${
+                        active === 'my-interviews'
+                          ? 'bg-[#0f766e] text-white font-semibold'
+                          : 'text-[#9eb2ac] hover:bg-white/6 hover:text-white'
+                      }`}
+                    >
+                      My Interviews
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           const Icon = item.icon;
           const isActive = active === item.id;
           return (
@@ -125,7 +183,7 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
               <Menu className="h-5 w-5" />
             </button>
             <span className="font-display text-sm font-bold text-[#11181a]">
-              OfferShield AI <span className="font-mono text-xs font-medium text-[#0f766e]">/ {NAV.find((n) => n.id === active)?.label}</span>
+              OfferShield AI <span className="font-mono text-xs font-medium text-[#0f766e]">/ {activeLabel}</span>
             </span>
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#e1e5dd] bg-[#f8faf7] px-3 py-1 text-[11px] font-medium text-[#2c383b]">

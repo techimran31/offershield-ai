@@ -3,7 +3,7 @@ import { Sparkles, CheckCircle2, ShieldCheck, Download, Trash2, Search, External
 import { Badge, Card, Modal, PageHeader, ScoreRing } from '../components/UI';
 import { api } from '../api';
 
-export default function Applications({ searchedJobs = [], onSearchedJobs, pendingJobId, onClearPending, onRefresh, onToast }) {
+export default function Applications({ embedded = false, searchedJobs = [], onSearchedJobs, pendingJobId, onClearPending, onRefresh, onToast }) {
   const [apps, setApps] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -103,11 +103,13 @@ export default function Applications({ searchedJobs = [], onSearchedJobs, pendin
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        code="Module 4 · Application Agent"
-        title="AI Job Application Assistant"
-        description="Prepare tailored resumes, cover letters, and Q&A — every submission requires your explicit approval."
-      />
+      {!embedded && (
+        <PageHeader
+          code="Module 4 · Application Agent"
+          title="AI Job Application Assistant"
+          description="Prepare tailored resumes, cover letters, and Q&A — every submission requires your explicit approval."
+        />
+      )}
 
       <Card className="p-4 space-y-3">
         <form onSubmit={handleSearchJobs} className="flex flex-wrap items-end gap-3">
