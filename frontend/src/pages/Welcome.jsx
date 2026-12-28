@@ -5,19 +5,9 @@ import {
   Compass,
   ScanSearch,
   Mic,
-  CheckCircle2,
-  Cpu,
+  Rocket,
 } from 'lucide-react';
 import { Footer } from '../components/Footer';
-
-const AGENT_ROWS = [
-  { code: 'M1·M2', name: 'Resume & Profile Intelligence', state: 'Parsed' },
-  { code: 'M3', name: 'Match-Ranked Job Discovery', state: 'Calibrated' },
-  { code: 'M4', name: 'Human-Approved Applications', state: 'Gated' },
-  { code: 'M5', name: 'AI Mock Interview Coach', state: 'Ready' },
-  { code: 'M6', name: 'Real-Time Scam Forensics', state: 'Verified' },
-  { code: 'M7', name: 'Career Readiness Analytics', state: 'Live' },
-];
 
 const HIGHLIGHTS = [
   {
@@ -46,7 +36,7 @@ const HIGHLIGHTS = [
   },
 ];
 
-export default function Welcome({ onSignIn, onRegister }) {
+export default function Welcome({ onSignIn }) {
   return (
     <div className="relative min-h-screen flex flex-col bg-[#f4f6f3] text-[#11181a] overflow-x-hidden">
       {/* Subtle architectural hairline grid */}
@@ -86,96 +76,41 @@ export default function Welcome({ onSignIn, onRegister }) {
       {/* Main Content */}
       <main className="relative z-10 flex-1 flex flex-col justify-center">
         <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-9">
-          {/* Asymmetric Editorial-Security Hero */}
-          <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* Left: Editorial Welcome Copy & CTAs */}
-            <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-md border border-[#dce2d8] bg-white px-3 py-1 shadow-xs">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-xs bg-[#0f766e]" />
-                <span className="font-mono text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-[#2c383b] whitespace-nowrap">
-                  Career Intelligence · Job Security
-                </span>
-              </div>
-
-              <h1 className="mt-4 font-display text-[28px] font-bold tracking-tight text-[#11181a] leading-[1.14] sm:text-4xl lg:text-[42px]">
-                Welcome to{' '}
-                <span className="whitespace-nowrap">OfferShield AI</span>
-                <span className="mt-1 block text-[#0f766e]">
-                  Your Career, Protected.
-                </span>
-              </h1>
-
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#5c6a6e] sm:text-base">
-                A coordinated 11-agent workspace built for job seekers: from
-                resume intelligence and match-ranked job discovery to
-                human-approved applications, mock interviews, and real-time scam
-                forensics.
-              </p>
-
-              <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-3.5">
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-transparent bg-[#0f766e] px-6 text-sm font-semibold text-white shadow-xs transition hover:bg-[#0d625b] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4f6f3]"
-                >
-                  Sign In to Workspace
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onRegister}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#dce2d8] bg-white px-6 text-sm font-semibold text-[#11181a] transition hover:border-[#b9c4b4] hover:bg-[#fafbf9] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4f6f3]"
-                >
-                  Create an Account
-                </button>
-              </div>
+          {/* Editorial-Security Hero */}
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-md border border-[#dce2d8] bg-white px-3 py-1 shadow-xs">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-xs bg-[#0f766e]" />
+              <span className="font-mono text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-[#2c383b] whitespace-nowrap">
+                Career Intelligence · Job Security
+              </span>
             </div>
 
-            {/* Right: Obsidian 11-Agent Security Dossier */}
-            <aside
-              aria-label="OfferShield 11-Agent Architecture Overview"
-              className="lg:col-span-5 rounded-2xl border border-[#1f3235] bg-[#0f171a] p-5 text-white shadow-lg"
-            >
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div className="flex items-center gap-2">
-                  <Cpu className="h-4 w-4 text-[#2dd4bf]" />
-                  <span className="font-mono text-[10px] font-medium uppercase tracking-widest text-[#5eead4]">
-                    Agent Architecture Brief
-                  </span>
-                </div>
-                <span className="rounded-md border border-[#2dd4bf]/30 bg-[#0f766e]/25 px-2 py-0.5 font-mono text-[10px] font-medium text-[#5eead4]">
-                  11 AGENTS
-                </span>
-              </div>
+            <h1 className="mt-4 font-display text-[28px] font-bold tracking-tight text-[#11181a] leading-[1.14] sm:text-4xl lg:text-[44px]">
+              Welcome to{' '}
+              <span className="whitespace-nowrap">OfferShield AI</span>
+              <span className="mt-1 block text-[#0f766e]">
+                Your Career, Protected.
+              </span>
+            </h1>
 
-              <ul className="mt-3 divide-y divide-white/8">
-                {AGENT_ROWS.map((row) => (
-                  <li
-                    key={row.code}
-                    className="flex items-center justify-between gap-3 py-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-11 shrink-0 font-mono text-[10px] font-medium text-[#7fb5ab]">
-                        {row.code}
-                      </span>
-                      <span className="truncate text-[#e3ece9] font-medium">
-                        {row.name}
-                      </span>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-[#5eead4]">
-                      <CheckCircle2 className="h-3 w-3 text-[#2dd4bf]" />
-                      {row.state}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#5c6a6e] sm:text-base">
+              A coordinated 11-agent workspace built for job seekers: from
+              resume intelligence and match-ranked job discovery to
+              human-approved applications, mock interviews, and real-time scam
+              forensics.
+            </p>
 
-              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 font-mono text-[10px] text-[#9eb2ac]">
-                <span>Human-in-the-loop approval</span>
-                <span className="text-[#5eead4]">Local-first</span>
-              </div>
-            </aside>
+            <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-3.5">
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-transparent bg-[#0f766e] px-6 text-sm font-semibold text-white shadow-xs transition hover:bg-[#0d625b] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4f6f3]"
+              >
+                <Rocket className="h-4 w-4" />
+                Grow Your Career
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* 3-Card Feature Highlight Row */}

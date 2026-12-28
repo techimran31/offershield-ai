@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Lock } from 'lucide-react';
+import { ShieldCheck, Rocket } from 'lucide-react';
 
 export function Footer({ maxWidthClass = 'max-w-6xl' }) {
   return (
@@ -26,8 +26,8 @@ export function Footer({ maxWidthClass = 'max-w-6xl' }) {
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5c6a6e]">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#0f766e]">
-            <Lock className="h-3 w-3 shrink-0" />
-            Local-First 11-Agent Architecture
+            <Rocket className="h-3.5 w-3.5 shrink-0" />
+            Build Your Dream Career with AI-Powered Protection
           </span>
           <span className="hidden lg:inline text-[#dce2d8]" aria-hidden="true">
             |
