@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Layout } from './components/Layout';
+import Welcome from './pages/Welcome';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Profile from './pages/Profile';
@@ -12,7 +13,7 @@ import LinkedInAnalyzer from './pages/LinkedInAnalyzer';
 import { api, getToken, setToken } from './api';
 
 export default function App() {
-  const [authView, setAuthView] = useState('login');
+  const [authView, setAuthView] = useState('welcome');
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [analytics, setAnalytics] = useState(null);
@@ -59,15 +60,26 @@ export default function App() {
   }
 
   if (!user) {
-    return authView === 'register' ? (
-      <Register
-        onSuccess={async () => { await refreshAll(); setPage('profile'); }}
-        onGoLogin={() => setAuthView('login')}
-      />
-    ) : (
-      <Login
-        onSuccess={async () => { await refreshAll(); setPage('profile'); }}
-        onGoRegister={() => setAuthView('register')}
+    if (authView === 'register') {
+      return (
+        <Register
+          onSuccess={async () => { await refreshAll(); setPage('profile'); }}
+          onGoLogin={() => setAuthView('login')}
+        />
+      );
+    }
+    if (authView === 'login') {
+      return (
+        <Login
+          onSuccess={async () => { await refreshAll(); setPage('profile'); }}
+          onGoRegister={() => setAuthView('register')}
+        />
+      );
+    }
+    return (
+      <Welcome
+        onSignIn={() => setAuthView('login')}
+        onRegister={() => setAuthView('register')}
       />
     );
   }
@@ -80,7 +92,7 @@ export default function App() {
         user={user}
         readiness={analytics?.careerReadiness ?? 0}
         aiStatus={aiStatus}
-        onLogout={() => { setToken(''); setUser(null); setAuthView('login'); }}
+        onLogout={() => { setToken(''); setUser(null); setAuthView('welcome'); }}
       >
         {page === 'profile' && <Profile user={user} profile={profile} onRefresh={refreshAll} onToast={showToast} />}
         {page === 'resume-builder' && <ResumeBuilder user={user} profile={profile} onToast={showToast} />}
