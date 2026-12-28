@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { UploadCloud, Github, Linkedin, Globe, ExternalLink, RefreshCw, Plus, Save, Trash2 } from 'lucide-react';
+import { UploadCloud, Github, Linkedin, Globe, ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
 import { Badge, Card, PageHeader } from '../components/UI';
 import { api } from '../api';
 
@@ -228,14 +228,6 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
       <PageHeader
         title="Candidate Profile & Intelligence"
         description="Manage registration details, upload resumes, sync GitHub & LinkedIn, and inspect extracted skills, experience, projects, certs & missing gaps."
-        actions={
-          <button
-            onClick={async () => { await api.reanalyzeResume(); await onRefresh(); onToast('Resume Agent re-ran extraction.'); }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0d645d]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Re-Analyze Profile
-          </button>
-        }
       />
 
       <div className="flex flex-wrap gap-1.5 border-b border-[#e1e5dd] pb-2">
