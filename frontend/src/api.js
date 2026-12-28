@@ -86,7 +86,8 @@ export const api = {
     }
     return res.blob();
   },
-  addSkill: (name, category) => req('/api/resume/skills', { method: 'POST', body: JSON.stringify({ name, category }) }),
+  addSkill: (name, category, proficiency = 'Intermediate') =>
+    req('/api/resume/skills', { method: 'POST', body: JSON.stringify({ name, category, proficiency }) }),
   toggleSkillLearned: (skill, learned) =>
     req('/api/resume/skill-learned', { method: 'POST', body: JSON.stringify({ skill, learned }) }),
 

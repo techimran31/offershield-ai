@@ -24,7 +24,7 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
   const [liSummary, setLiSummary] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
   const [newSkill, setNewSkill] = useState('');
-  const [newCat, setNewCat] = useState('Frameworks');
+  const [newLevel, setNewLevel] = useState('Intermediate');
   const [expCompany, setExpCompany] = useState('NA');
   const [expYears, setExpYears] = useState('NA');
   const [expRole, setExpRole] = useState('NA');
@@ -126,7 +126,7 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
   async function addSkill() {
     if (!newSkill.trim()) return;
     try {
-      await api.addSkill(newSkill.trim(), newCat);
+      await api.addSkill(newSkill.trim(), newLevel, newLevel);
       setNewSkill('');
       await onRefresh();
       onToast('Skill added & gap matrix updated.');
@@ -219,7 +219,8 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
   }
 
   const groupedSkills = (profile?.skills || []).reduce((acc, s) => {
-    (acc[s.category] = acc[s.category] || []).push(s);
+    const level = s.proficiency || 'Intermediate';
+    (acc[level] = acc[level] || []).push(s);
     return acc;
   }, {});
 
@@ -351,22 +352,31 @@ export default function Profile({ user, profile, onRefresh, onToast }) {
         <div className="space-y-4">
           <Card className="p-4 flex flex-wrap gap-2">
             <input value={newSkill} onChange={(e) => setNewSkill(e.target.value)} placeholder="Add skill manually (e.g., GraphQL, Terraform)" className="flex-1 min-w-[200px] rounded-lg border border-[#d4dad0] px-3 py-1.5 text-xs" />
-            <select value={newCat} onChange={(e) => setNewCat(e.target.value)} className="rounded-lg border border-[#d4dad0] bg-white px-2.5 py-1.5 text-xs"><option>Languages</option><option>Frameworks</option><option>Cloud & DevOps</option><option>Data & AI</option><option>Architecture & Practices</option></select>
+            <select value={newLevel} onChange={(e) => setNewLevel(e.target.value)} className="rounded-lg border border-[#d4dad0] bg-white px-2.5 py-1.5 text-xs">
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
             <button onClick={addSkill} className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-1.5 text-xs font-semibold text-white"><Plus className="h-3.5 w-3.5" /> Add</button>
           </Card>
-          <div className="grid gap-4 md:grid-cols-2">
-            {Object.entries(groupedSkills).map(([cat, items]) => (
-              <Card key={cat} className="p-4">
-                <div className="font-bold text-sm mb-2">{cat} <span className="text-xs font-normal text-[#5c6a6e]">({items.length})</span></div>
-                <div className="flex flex-wrap gap-1.5">
-                  {items.map((s) => (
-                    <Badge key={s.name} tone={s.proficiency === 'Advanced' ? 'teal' : s.proficiency === 'Intermediate' ? 'blue' : 'neutral'}>
-                      {s.name} · {s.proficiency}
-                    </Badge>
-                  ))}
-                </div>
-              </Card>
-            ))}
+          <div className="grid gap-4 md:grid-cols-3">
+            {['Beginner', 'Intermediate', 'Advanced']
+              .filter((level) => (groupedSkills[level] || []).length > 0)
+              .map((level) => {
+                const items = groupedSkills[level];
+                return (
+                  <Card key={level} className="p-4">
+                    <div className="font-bold text-sm mb-2">{level} <span className="text-xs font-normal text-[#5c6a6e]">({items.length})</span></div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {items.map((s) => (
+                        <Badge key={s.name} tone={level === 'Advanced' ? 'teal' : level === 'Intermediate' ? 'blue' : 'neutral'}>
+                          {s.name} · {level}
+                        </Badge>
+                      ))}
+                    </div>
+                  </Card>
+                );
+              })}
           </div>
         </div>
       )}

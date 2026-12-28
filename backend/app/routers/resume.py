@@ -33,7 +33,8 @@ class ResumeTextRequest(BaseModel):
 
 class ManualSkillRequest(BaseModel):
     name: str
-    category: str = "Frameworks"
+    category: str = "Skills"
+    proficiency: str = "Intermediate"
 
 
 class LearnedSkillRequest(BaseModel):
@@ -122,7 +123,7 @@ def add_skill(payload: ManualSkillRequest, user: User = Depends(get_current_user
     skills = list(p_dict.get("skills", []))
     if any(s["name"].lower() == clean.lower() for s in skills):
         raise HTTPException(status_code=409, detail=f"{clean} is already in your skill matrix.")
-    skills.append({"name": clean, "category": payload.category, "proficiency": "Intermediate", "mentions": 1, "sources": ["Manual"]})
+    skills.append({"name": clean, "category": payload.category, "proficiency": payload.proficiency, "mentions": 1, "sources": ["Manual"]})
     _, missing = resume_agent.compute_missing_skills(skills, serialize_user(user)["preferences"], user.headline, p_dict.get("learnedSkills", []))
     prof.skills_json = json.dumps(skills)
     prof.missing_skills_json = json.dumps(missing)
