@@ -1,4 +1,10 @@
 const TOKEN_KEY = 'offershield_token';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+function apiUrl(path) {
+  if (!API_BASE) return path;
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+}
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY) || '';
@@ -12,7 +18,7 @@ export function setToken(token) {
 async function req(path, options = {}) {
   const token = getToken();
   const isFormData = options.body instanceof FormData;
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     ...options,
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
@@ -90,7 +96,7 @@ export const api = {
   },
   downloadFormattedResume: async (payload) => {
     const token = getToken();
-    const res = await fetch('/api/resume/download', {
+    const res = await fetch(apiUrl('/api/resume/download'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

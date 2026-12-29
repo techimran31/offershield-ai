@@ -30,14 +30,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-origins = [
-    os.getenv("FRONTEND_ORIGIN", "http://localhost:5173"),
+raw_origins = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
+origins = [o.strip() for o in raw_origins.split(",") if o.strip()] + [
     "http://127.0.0.1:5173",
     "http://localhost:3000",
 ]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    allow_origin_regex=r"https://.*\.onrender\.com",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
