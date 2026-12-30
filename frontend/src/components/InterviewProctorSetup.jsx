@@ -324,7 +324,7 @@ export default function InterviewProctorSetup({
           </h3>
           <p className="text-xs text-[#5c6a6e]">
             Verify camera angle, voice, room, WiFi, extra tabs, screen share & eye test before starting{' '}
-            <strong>{track === 'CRT' ? 'CRT Mock Exam' : `${track} Interview`}</strong>
+            <strong>{track === 'CRT' ? 'Mock Written Test' : `${track} Mock Interview`}</strong>
             {(companyName || jobTitle) ? ` (${[companyName, jobTitle, difficulty].filter(Boolean).join(' · ')})` : ''}.
           </p>
         </div>
@@ -501,7 +501,7 @@ export default function InterviewProctorSetup({
               onClick={handleLaunch}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0d645d]"
             >
-              <Play className="h-3.5 w-3.5" /> Begin {track === 'CRT' ? 'CRT Mock Exam' : 'AI Interview'}
+              <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start Exam' : 'Start Interview'}
             </button>
           </div>
         </div>

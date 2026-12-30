@@ -435,9 +435,9 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
             <Card className="p-6 space-y-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
-                  ['Technical', 'Technical Video Interview', 'Live camera & voice Q&A with score & improvement feedback'],
-                  ['HR', 'HR Video Interview', 'Behavioral STAR video interview with score & coaching'],
-                  ['CRT', 'CRT Mock Exam', '3 Sections: Arithmetic (30M), Verbal (20M) & DSA 5 Programs (50M)'],
+                  ['Technical', 'Technical Mock Interview', 'Live camera & voice Q&A with score & improvement feedback'],
+                  ['HR', 'HR Mock Interview', 'Behavioral STAR interview with score & coaching'],
+                  ['CRT', 'Mock Written Test', '3 Sections: Arithmetic (30M), Verbal (20M) & DSA 5 Programs (50M)'],
                 ].map(([id, title, desc]) => (
                   <button
                     key={id}
@@ -507,7 +507,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
                   onClick={() => setShowProctorSetup(true)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60"
                 >
-                  <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start CRT Mock Exam' : 'Start Video Interview'}
+                  <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start Exam' : 'Start Interview'}
                 </button>
               </div>
 
