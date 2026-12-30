@@ -336,16 +336,48 @@ class InterviewAgent:
         # CRT Mock Exam: Section A Arithmetic (30 x 1m = 30), Section B Verbal (20 x 1m = 20), Section C DSA (5 programs x 10m = 50)
         if track.upper() == "CRT":
             lang = dsa_language if dsa_language in CRT_DSA_PROGRAMS else "Python"
-            arith = [_shuffle_mcq(q, "Section A: Arithmetic") for q in CRT_ARITHMETIC_BANK]
-            verbal = [_shuffle_mcq(q, "Section B: Verbal") for q in CRT_VERBAL_BANK]
+            comp_low = company.lower()
+            pattern_map = {
+                "tcs": "TCS NQT Pattern (Numerical + Verbal + Coding)",
+                "infosys": "Infosys InfyTQ Pattern (Reasoning + Verbal + DSA)",
+                "wipro": "Wipro NLTH Pattern (Aptitude + Verbal + Coding)",
+                "accenture": "Accenture Cognitive & Coding Pattern",
+                "cognizant": "Cognizant GenC Pattern (Aptitude + Automata + DSA)",
+                "amazon": "Amazon OA Pattern (DSA + Quantitative + Verbal)",
+                "google": "Google OA Pattern (Algorithmic DSA + Analytical)",
+                "microsoft": "Microsoft Codility Pattern (DSA + Problem Solving)",
+            }
+            pattern_label = next(
+                (v for k, v in pattern_map.items() if k in comp_low),
+                f"{company} Recruitment Pattern" if company else "",
+            )
+            sec_suffix = f" · {company} Pattern" if company else ""
+
+            arith = [
+                {
+                    **_shuffle_mcq(q, f"Section A: Arithmetic{sec_suffix}"),
+                    "companyPattern": pattern_label,
+                    "prompt": f"[{company} Pattern] {q['prompt']}" if company else q["prompt"],
+                }
+                for q in CRT_ARITHMETIC_BANK
+            ]
+            verbal = [
+                {
+                    **_shuffle_mcq(q, f"Section B: Verbal{sec_suffix}"),
+                    "companyPattern": pattern_label,
+                    "prompt": f"[{company} Pattern] {q['prompt']}" if company else q["prompt"],
+                }
+                for q in CRT_VERBAL_BANK
+            ]
             dsa = [
                 {
                     "id": q["id"],
-                    "section": f"Section C: DSA ({lang})",
+                    "section": f"Section C: DSA ({lang}){sec_suffix}",
                     "difficulty": difficulty,
                     "type": "code",
                     "marks": 10,
-                    "prompt": q["prompt"],
+                    "companyPattern": pattern_label,
+                    "prompt": f"[{company} Pattern] {q['prompt']}" if company else q["prompt"],
                     "starterCode": q["starterCode"],
                     "keyConcepts": q["keyConcepts"],
                     "modelAnswer": q["modelAnswer"],

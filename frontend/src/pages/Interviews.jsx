@@ -645,6 +645,9 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="teal">CRT Mock Exam (100 Marks)</Badge>
                 <Badge>{active.difficulty}</Badge>
+                {(companyName || crtQuestions[0]?.companyPattern) && (
+                  <Badge tone="blue">{crtQuestions[0]?.companyPattern || `${companyName} Pattern`}</Badge>
+                )}
                 <span className="text-xs text-[#5c6a6e]">DSA Language: <strong>{dsaLanguage}</strong></span>
                 <Badge tone={warnings.length >= 2 ? 'crimson' : warnings.length === 1 ? 'amber' : 'teal'}>
                   <ShieldAlert className="h-3 w-3 mr-1 inline" />
