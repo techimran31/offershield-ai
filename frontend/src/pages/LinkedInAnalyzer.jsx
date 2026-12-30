@@ -25,6 +25,10 @@ export default function LinkedInAnalyzer({ user, onToast }) {
 
   async function handleAnalyze(e) {
     e.preventDefault();
+    if (!linkedinUrl.trim() && !pdfFile) {
+      onToast('Enter your LinkedIn Profile Link or upload your LinkedIn Profile PDF.', 'err');
+      return;
+    }
     const effectiveRole = roleSearch.trim() || popularRole;
     setBusy(true);
     try {
@@ -76,7 +80,9 @@ export default function LinkedInAnalyzer({ user, onToast }) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#2c383b]">LinkedIn Profile Link</label>
+              <label className="mb-1 block text-xs font-semibold text-[#2c383b]">
+                LinkedIn Profile Link <span className="font-normal text-[#5c6a6e]">(Optional if PDF uploaded)</span>
+              </label>
               <div className="relative">
                 <Linkedin className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#0a66c2]" />
                 <input
@@ -88,8 +94,16 @@ export default function LinkedInAnalyzer({ user, onToast }) {
               </div>
             </div>
 
+            <div className="relative flex items-center py-0.5">
+              <div className="flex-grow border-t border-[#e1e5dd]" />
+              <span className="mx-3 shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#7a868a]">OR</span>
+              <div className="flex-grow border-t border-[#e1e5dd]" />
+            </div>
+
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Upload LinkedIn Profile PDF</label>
+              <label className="mb-1 block text-xs font-semibold text-[#2c383b]">
+                Upload LinkedIn Profile PDF <span className="font-normal text-[#5c6a6e]">(Optional)</span>
+              </label>
               <input
                 ref={fileRef}
                 type="file"
