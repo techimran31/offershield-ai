@@ -62,12 +62,11 @@ export function ScoreRing({ score = 0, size = 76, stroke = 7, label, mode = 'sco
   );
 }
 
-export function PageHeader({ title, description, actions }) {
+export function PageHeader({ title, actions }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#11181a]">{title}</h1>
-        <p className="mt-1 text-sm text-[#5c6a6e]">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
