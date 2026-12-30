@@ -11,8 +11,12 @@ import {
   Mic,
   MicOff,
   Volume2,
+  Clock,
+  ShieldAlert,
+  Monitor,
 } from 'lucide-react';
 import { Badge, Card, PageHeader, ScoreRing } from '../components/UI';
+import InterviewProctorSetup from '../components/InterviewProctorSetup';
 import { api } from '../api';
 
 export default function Interviews({ user, initialView = 'start', onRefresh, onToast }) {
@@ -37,12 +41,22 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
   const [lastEval, setLastEval] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Video interview state
+  // Video interview & proctoring state
+  const [showProctorSetup, setShowProctorSetup] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [recording, setRecording] = useState(false);
+  const [autoVoice, setAutoVoice] = useState(true);
+  const [interviewerSpeaking, setInterviewerSpeaking] = useState(false);
+  const [warnings, setWarnings] = useState([]);
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [screenActive, setScreenActive] = useState(false);
+  const screenStreamRef = useRef(null);
+  const autoSubmittedRef = useRef(false);
+  const lastWarnAtRef = useRef(0);
 
   const isVideoTrack = active && (active.track === 'Technical' || active.track === 'HR') && active.status !== 'completed';
+  const isSessionActive = Boolean(active && active.status !== 'completed');
 
   async function load() {
     const res = await api.getInterviews();
@@ -109,11 +123,132 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
       recognitionRef.current = null;
     }
     setRecording(false);
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setInterviewerSpeaking(false);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+    }
+    setScreenActive(false);
     setCameraReady(false);
+  }
+
+  function formatTimer(secs) {
+    const m = Math.floor(Math.max(0, secs) / 60);
+    const s = Math.max(0, secs) % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function addWarning(reason) {
+    if (!isSessionActive || autoSubmittedRef.current) return;
+    const now = Date.now();
+    if (now - lastWarnAtRef.current < 2500) return;
+    lastWarnAtRef.current = now;
+    setWarnings((prev) => {
+      if (prev.length >= 3) return prev;
+      const next = [...prev, { reason, time: new Date().toLocaleTimeString() }];
+      onToast(`Disturbance Warning ${next.length}/3: ${reason}`, 'err');
+      return next;
+    });
+  }
+
+  // Countdown timer for active interview or CRT exam
+  useEffect(() => {
+    if (!isSessionActive) return;
+    const id = setInterval(() => {
+      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isSessionActive, active?.id]);
+
+  // Proctoring disturbance listeners (tab switch, window blur, offline, extra tabs)
+  useEffect(() => {
+    if (!isSessionActive) return;
+    const onVis = () => {
+      if (document.hidden) addWarning('Tab switched or window minimized');
+    };
+    const onBlur = () => {
+      addWarning('Window focus lost');
+    };
+    const onOffline = () => {
+      addWarning('WiFi / Internet connection lost');
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('offline', onOffline);
+
+    let ch = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      ch = new BroadcastChannel('offershield_interview_tabs');
+      const myId = `active_${Date.now()}`;
+      ch.onmessage = (ev) => {
+        if (ev.data?.id && ev.data.id !== myId && ev.data.type === 'ping') {
+          addWarning('Extra OfferShield tab opened');
+          ch.postMessage({ type: 'pong', id: myId });
+        }
+      };
+      ch.postMessage({ type: 'ping', id: myId });
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('offline', onOffline);
+      if (ch) ch.close();
+    };
+  }, [isSessionActive, active?.id]);
+
+  // Auto-submit when timer expires (<3 warnings) or when 3 warnings are reached
+  useEffect(() => {
+    if (!isSessionActive || autoSubmittedRef.current) return;
+    if (warnings.length >= 3) {
+      autoSubmittedRef.current = true;
+      autoSubmitSession('Auto-submitted: 3 disturbance warnings reached');
+    } else if (timeLeft === 0 && active?.startedAt) {
+      autoSubmittedRef.current = true;
+      autoSubmitSession('Auto-submitted: Time expired');
+    }
+  }, [warnings.length, timeLeft, isSessionActive]);
+
+  async function autoSubmitSession(reason) {
+    if (!active) return;
+    if (recording) toggleRecording();
+    setBusy(true);
+    try {
+      if (active.track === 'CRT') {
+        const res = await api.submitCrtExam(active.id, {
+          answers: crtAnswers,
+          codeAnswers: crtCodeAnswers,
+          elapsedSeconds: 3600 - timeLeft,
+          warningsCount: warnings.length,
+          autoSubmitReason: reason,
+        });
+        setActive(res.interview);
+      } else {
+        const res = await api.completeInterview(active.id, {
+          questionIndex: active.currentIndex,
+          answer,
+          code: active.track === 'Coding' ? code : '',
+          warningsCount: warnings.length,
+          autoSubmitReason: reason,
+        });
+        setActive(res.interview);
+      }
+      stopMedia();
+      await load();
+      await onRefresh();
+      onToast(reason, warnings.length >= 3 ? 'err' : 'ok');
+    } catch (e) {
+      onToast(e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function toggleRecording() {
@@ -156,8 +291,19 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.rate = 1.0;
+    utter.pitch = 1.0;
+    utter.onstart = () => setInterviewerSpeaking(true);
+    utter.onend = () => setInterviewerSpeaking(false);
+    utter.onerror = () => setInterviewerSpeaking(false);
     window.speechSynthesis.speak(utter);
   }
+
+  // Automatically create interviewer voice when question changes
+  useEffect(() => {
+    if (isVideoTrack && autoVoice && currentQ?.prompt) {
+      speakQuestion(currentQ.prompt);
+    }
+  }, [isVideoTrack, active?.id, active?.currentIndex, currentQ?.prompt, autoVoice]);
 
   async function handleResumeUpload(e) {
     const file = e.target.files?.[0];
@@ -174,7 +320,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
     }
   }
 
-  async function start(overrideTrack) {
+  async function start(overrideTrack, proctorMeta = null) {
     const selectedTrack = overrideTrack || track;
     setBusy(true);
     try {
@@ -184,6 +330,18 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
         jobTitle,
         dsaLanguage,
       });
+      autoSubmittedRef.current = false;
+      setWarnings([]);
+      setTimeLeft(selectedTrack === 'CRT' ? 3600 : 900);
+      if (proctorMeta?.screenStream) {
+        screenStreamRef.current = proctorMeta.screenStream;
+        setScreenActive(true);
+        proctorMeta.screenStream.getVideoTracks()[0]?.addEventListener('ended', () => {
+          setScreenActive(false);
+          addWarning('Screen share stopped');
+        });
+      }
+      setShowProctorSetup(false);
       setActive(res.interview);
       setCrtAnswers({});
       setCrtSection('A');
@@ -335,7 +493,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
                 )}
                 <button
                   disabled={busy}
-                  onClick={() => start()}
+                  onClick={() => setShowProctorSetup(true)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0d645d] disabled:opacity-60"
                 >
                   <Play className="h-3.5 w-3.5" /> {track === 'CRT' ? 'Start CRT Mock Exam' : 'Start Video Interview'}
@@ -348,6 +506,16 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
                 </div>
               )}
             </Card>
+          )}
+
+          {showProctorSetup && initialView !== 'history' && (
+            <InterviewProctorSetup
+              track={track}
+              jobTitle={jobTitle}
+              difficulty={difficulty}
+              onCancel={() => setShowProctorSetup(false)}
+              onProceed={(meta) => start(track, meta)}
+            />
           )}
 
           {initialView === 'history' && (
@@ -466,11 +634,32 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
                 <Badge tone="teal">CRT Mock Exam (100 Marks)</Badge>
                 <Badge>{active.difficulty}</Badge>
                 <span className="text-xs text-[#5c6a6e]">DSA Language: <strong>{dsaLanguage}</strong></span>
+                <Badge tone={warnings.length >= 2 ? 'crimson' : warnings.length === 1 ? 'amber' : 'teal'}>
+                  <ShieldAlert className="h-3 w-3 mr-1 inline" />
+                  Warnings: {warnings.length}/3
+                </Badge>
+                {screenActive && (
+                  <Badge tone="teal">
+                    <Monitor className="h-3 w-3 mr-1 inline" /> Screen Shared
+                  </Badge>
+                )}
               </div>
-              <span className="font-mono text-xs font-semibold text-[#0f766e]">
-                Attempted {Object.keys(crtAnswers).length + Object.values(crtCodeAnswers).filter((c) => c && c.trim().length > 0).length}/{crtQuestions.length}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className={`inline-flex items-center gap-1 font-mono text-xs font-bold ${timeLeft <= 120 ? 'text-[#be123c]' : 'text-[#11181a]'}`}>
+                  <Clock className="h-3.5 w-3.5" /> {formatTimer(timeLeft)}
+                </span>
+                <span className="font-mono text-xs font-semibold text-[#0f766e]">
+                  Attempted {Object.keys(crtAnswers).length + Object.values(crtCodeAnswers).filter((c) => c && c.trim().length > 0).length}/{crtQuestions.length}
+                </span>
+              </div>
             </div>
+
+            {warnings.length > 0 && (
+              <div className="rounded-lg border border-[#f4c0cb] bg-[#fdecef] px-3 py-2 text-[11px] text-[#881337]">
+                <strong>Proctoring Alerts ({warnings.length}/3):</strong>{' '}
+                {warnings.map((w, i) => `${i + 1}. ${w.reason} (${w.time})`).join(' · ')} — Exam auto-submits at 3 warnings or timeout.
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-2 border-t border-[#eef0eb] pt-3">
               {[
@@ -549,23 +738,49 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
         <div className="grid gap-5 lg:grid-cols-12">
           <Card className="p-6 space-y-4 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="teal">{active.track} Video Interview</Badge>
                 <Badge>{active.difficulty}</Badge>
                 {jobTitle && <Badge tone="blue">{jobTitle}</Badge>}
                 <span className="font-mono text-xs text-[#5c6a6e]">Q {active.currentIndex + 1}/{active.questions.length}</span>
+                <Badge tone={warnings.length >= 2 ? 'crimson' : warnings.length === 1 ? 'amber' : 'teal'}>
+                  <ShieldAlert className="h-3 w-3 mr-1 inline" />
+                  Warnings: {warnings.length}/3
+                </Badge>
+                <span className={`inline-flex items-center gap-1 font-mono text-xs font-bold ${timeLeft <= 120 ? 'text-[#be123c]' : 'text-[#11181a]'}`}>
+                  <Clock className="h-3.5 w-3.5" /> {formatTimer(timeLeft)}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => speakQuestion(currentQ?.prompt)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#d4dad0] bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#fafbf9]"
-              >
-                <Volume2 className="h-3.5 w-3.5 text-[#0f766e]" /> Read Question
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5c6a6e] cursor-pointer">
+                  <input type="checkbox" checked={autoVoice} onChange={(e) => setAutoVoice(e.target.checked)} className="accent-[#0f766e]" />
+                  Auto-Voice
+                </label>
+                <button
+                  type="button"
+                  onClick={() => speakQuestion(currentQ?.prompt)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#d4dad0] bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#fafbf9]"
+                >
+                  <Volume2 className={`h-3.5 w-3.5 ${interviewerSpeaking ? 'text-[#be123c] animate-pulse' : 'text-[#0f766e]'}`} />
+                  {interviewerSpeaking ? 'Speaking...' : 'Replay Voice'}
+                </button>
+              </div>
             </div>
 
+            {warnings.length > 0 && (
+              <div className="rounded-lg border border-[#f4c0cb] bg-[#fdecef] px-3 py-2 text-[11px] text-[#881337]">
+                <strong>Disturbance Warnings ({warnings.length}/3):</strong>{' '}
+                {warnings.map((w, i) => `${i + 1}. ${w.reason} (${w.time})`).join(' · ')} — Session auto-submits at 3 warnings or timeout.
+              </div>
+            )}
+
             <div className="relative overflow-hidden rounded-xl bg-[#0f171a] aspect-video flex items-center justify-center">
-              <video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-cover ${cameraReady ? 'block' : 'hidden'}`} />
+              <video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-cover -scale-x-100 ${cameraReady ? 'block' : 'hidden'}`} />
+              {cameraReady && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="h-44 w-36 rounded-full border border-dashed border-[#2dd4bf]/60" />
+                </div>
+              )}
               {!cameraReady && (
                 <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-[#9fb3b8]">
                   <VideoOff className="h-7 w-7 text-[#5c6a6e]" />
@@ -574,7 +789,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
               )}
               <div className="absolute top-3 left-3 flex items-center gap-2">
                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${cameraReady ? 'bg-[#0f766e] text-white' : 'bg-[#2c383b] text-[#d4dad0]'}`}>
-                  <Video className="h-3 w-3" /> {cameraReady ? 'Camera Live' : 'Camera Off'}
+                  <Video className="h-3 w-3" /> {cameraReady ? 'Camera Live · Proper Angle' : 'Camera Off'}
                 </span>
                 {recording && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#be123c] px-2.5 py-1 text-[10px] font-semibold text-white animate-pulse">
@@ -584,7 +799,13 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
               </div>
             </div>
 
-            <p className="text-base font-semibold text-[#11181a]">{currentQ?.prompt}</p>
+            <div className="rounded-xl border border-[#e1e5dd] bg-[#fafbf9] p-3.5 space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#0f766e]">
+                <span>Interviewer Question Transcript</span>
+                {interviewerSpeaking && <span className="animate-pulse">AI Interviewer Speaking...</span>}
+              </div>
+              <p className="text-base font-semibold text-[#11181a]">{currentQ?.prompt}</p>
+            </div>
 
             <div className="flex flex-wrap gap-2">
               <button

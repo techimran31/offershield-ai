@@ -34,6 +34,16 @@ class SubmitCRTRequest(BaseModel):
     answers: dict[str, int] = {}
     codeAnswers: dict[str, str] = {}
     elapsedSeconds: Optional[int] = 0
+    warningsCount: Optional[int] = 0
+    autoSubmitReason: Optional[str] = ""
+
+
+class CompleteInterviewRequest(BaseModel):
+    questionIndex: Optional[int] = None
+    answer: Optional[str] = ""
+    code: Optional[str] = ""
+    warningsCount: Optional[int] = 0
+    autoSubmitReason: Optional[str] = ""
 
 
 @router.get("")
@@ -146,13 +156,60 @@ def submit_crt_exam(session_id: str, payload: SubmitCRTRequest, user: User = Dep
     session.status = "completed"
     session.overall_score = graded["score"]
     session.dimension_scores_json = json.dumps(graded["sectionScores"])
-    session.feedback_summary = graded["summary"]
+    reason_note = f" [{payload.autoSubmitReason}]" if payload.autoSubmitReason else ""
+    warn_note = f" (Warnings: {payload.warningsCount}/3)" if payload.warningsCount else ""
+    session.feedback_summary = f"{graded['summary']}{warn_note}{reason_note}"
     session.completed_at = now
     db.commit()
     db.refresh(session)
 
     log_agent_action(
         db, user.id, "Interview Agent", "M5", "CRT mock exam graded",
-        f"{graded['earnedMarks']}/{graded['totalMarks']} marks ({graded['score']}%) in {payload.elapsedSeconds or 0}s.",
+        f"{graded['earnedMarks']}/{graded['totalMarks']} marks ({graded['score']}%) in {payload.elapsedSeconds or 0}s{warn_note}{reason_note}.",
     )
     return {"result": graded, "interview": serialize_interview(session)}
+
+
+@router.post("/{session_id}/complete")
+def complete_interview(session_id: str, payload: CompleteInterviewRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    session = db.query(InterviewSession).filter(InterviewSession.id == session_id, InterviewSession.user_id == user.id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Interview session not found.")
+    data = serialize_interview(session)
+    qs = data["questions"]
+    now = datetime.now(timezone.utc)
+
+    idx = payload.questionIndex if payload.questionIndex is not None else data["currentIndex"]
+    if 0 <= idx < len(qs) and not qs[idx].get("evaluation") and ((payload.answer or "").strip() or (payload.code or "").strip()):
+        job_title = qs[idx].get("jobTitle") or data.get("focusTopic", "").split(" — ")[0]
+        ev = interview_agent.evaluate(data["track"], qs[idx], payload.answer or "", payload.code or "", job_title=job_title)
+        qs[idx] = {**qs[idx], "answer": payload.answer or "", "code": payload.code or "", "evaluation": ev, "answeredAt": now.isoformat()}
+
+    answered = [q for q in qs if q.get("evaluation")]
+    overall = round(sum(q["evaluation"]["score"] for q in answered) / len(answered)) if answered else 0
+    dims = (
+        {
+            k: round(sum((q["evaluation"].get("dimensions") or {}).get(k, 0) for q in answered) / len(answered))
+            for k in ("clarity", "technicalDepth", "structure", "completeness")
+        }
+        if answered
+        else {"clarity": 0, "technicalDepth": 0, "structure": 0, "completeness": 0}
+    )
+
+    reason_note = f" [{payload.autoSubmitReason}]" if payload.autoSubmitReason else ""
+    warn_note = f" (Warnings: {payload.warningsCount}/3)" if payload.warningsCount else ""
+    session.questions_json = json.dumps(qs)
+    session.current_index = len(qs)
+    session.status = "completed"
+    session.overall_score = overall
+    session.dimension_scores_json = json.dumps(dims)
+    session.feedback_summary = f"Completed {data['focusTopic'] or data['track']} ({data['difficulty']}) with {overall}/100 average.{warn_note}{reason_note}"
+    session.completed_at = now
+    db.commit()
+    db.refresh(session)
+
+    log_agent_action(
+        db, user.id, "Interview Agent", "M5", "Mock interview completed",
+        f"{data['focusTopic'] or data['track']} → {overall}/100{warn_note}{reason_note}.",
+    )
+    return {"interview": serialize_interview(session)}

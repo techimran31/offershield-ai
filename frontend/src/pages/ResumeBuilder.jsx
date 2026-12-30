@@ -40,7 +40,13 @@ export default function ResumeBuilder({ user, profile, onToast }) {
     const parsedProjs = (profile?.projects || []).map((p) => `${p.name}: ${p.description || ''}`);
     setProjects([...customProjs, ...parsedProjs].filter(Boolean).join('\n'));
 
-    const certList = (profile?.certifications || []).map((c) => `${c.name} — ${c.issuer} ${c.year || ''}`.trim()).join('\n');
+    const customCertsList = (user?.preferences?.customCertifications || []).map((c) =>
+      `${c.name}${c.issuer ? ` — ${c.issuer}` : ''}${c.year ? ` (${c.year})` : ''}${c.verificationUrl ? ` · Verify: ${c.verificationUrl}` : ''}`
+    );
+    const parsedCertsList = (profile?.certifications || []).map((c) =>
+      `${c.name}${c.issuer ? ` — ${c.issuer}` : ''}${c.year ? ` (${c.year})` : ''}${c.verificationUrl ? ` · Verify: ${c.verificationUrl}` : ''}`
+    );
+    const certList = [...customCertsList, ...parsedCertsList].filter(Boolean).join('\n');
     setCertifications(certList);
 
     const expObj = user?.preferences?.experienceDetailsObj;
@@ -115,14 +121,21 @@ export default function ResumeBuilder({ user, profile, onToast }) {
         templateFormat,
         fileFormat,
       });
+      const ext = blob._fallbackExt || fileFormat;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${(fullName || 'Resume').replace(/\s+/g, '_')}_Resume.${fileFormat}`;
+      a.download = `${(fullName || 'Resume').replace(/\s+/g, '_')}_Resume.${ext}`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       setShowDownloadModal(false);
-      onToast(`Downloaded ${fileFormat.toUpperCase()} resume (${templateFormat} template).`);
+      onToast(
+        blob._fallbackExt
+          ? 'Backend download endpoint unavailable — downloaded plain text resume (.txt).'
+          : `Downloaded ${fileFormat.toUpperCase()} resume (${templateFormat} template).`
+      );
     } catch (err) {
       onToast(err.message, 'err');
     } finally {

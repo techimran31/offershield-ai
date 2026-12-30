@@ -105,6 +105,29 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
+      if (res.status === 404) {
+        const lines = [
+          payload.fullName || 'Candidate Name',
+          payload.targetRole || 'Target Role',
+          [payload.email, payload.phone, payload.location].filter(Boolean).join(' · '),
+          '',
+          'SKILLS',
+          payload.skills || '—',
+          '',
+          payload.experience ? `EXPERIENCE\n${payload.experience}\n` : '',
+          'PROJECTS',
+          payload.projects || '—',
+          '',
+          'EDUCATION',
+          payload.education || '—',
+          '',
+          payload.certifications ? `CERTIFICATIONS\n${payload.certifications}\n` : '',
+          payload.achievements ? `ACHIEVEMENTS\n${payload.achievements}\n` : '',
+        ].filter((l) => l !== '').join('\n');
+        const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
+        blob._fallbackExt = 'txt';
+        return blob;
+      }
       const data = await res.json().catch(() => ({}));
       throw new Error(data.detail || data.error || `Download failed (${res.status})`);
     }
@@ -141,6 +164,8 @@ export const api = {
   startInterview: (payload) => req('/api/interviews/start', { method: 'POST', body: JSON.stringify(payload) }),
   answerInterview: (id, payload) =>
     req(`/api/interviews/${id}/answer`, { method: 'POST', body: JSON.stringify(payload) }),
+  completeInterview: (id, payload) =>
+    req(`/api/interviews/${id}/complete`, { method: 'POST', body: JSON.stringify(payload) }),
   submitCrtExam: (id, payload) =>
     req(`/api/interviews/${id}/submit-crt`, { method: 'POST', body: JSON.stringify(payload) }),
 };

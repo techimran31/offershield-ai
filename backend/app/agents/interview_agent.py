@@ -1,3 +1,4 @@
+import random
 import re
 
 from app.agents.crt_bank import CRT_ARITHMETIC_BANK, CRT_DSA_PROGRAMS, CRT_VERBAL_BANK
@@ -16,6 +17,15 @@ BANK = {
             {"prompt": "What is REST API idempotency? Give examples of idempotent vs non-idempotent HTTP methods.",
              "keyConcepts": ["get", "put", "delete", "post", "retry", "same state", "idempotency key"],
              "modelAnswer": "GET, PUT, and DELETE are idempotent; POST is non-idempotent unless guarded by an idempotency key."},
+            {"prompt": "Explain the difference between authentication and authorization with a real-world example.",
+             "keyConcepts": ["identity", "jwt", "session", "permission", "rbac", "token", "401", "403"],
+             "modelAnswer": "Authentication verifies who you are (401 on failure); authorization checks what you can access (403 on failure)."},
+            {"prompt": "What is CORS in web browsers, and why do preflight OPTIONS requests happen?",
+             "keyConcepts": ["origin", "header", "preflight", "options", "access-control", "browser", "security"],
+             "modelAnswer": "CORS restricts cross-origin reads in browsers; non-simple requests trigger an OPTIONS preflight to verify allowed methods/headers."},
+            {"prompt": "Explain how caching works in web applications and how you handle cache invalidation.",
+             "keyConcepts": ["ttl", "eviction", "redis", "cdn", "stale", "invalidate", "hit rate"],
+             "modelAnswer": "Cache hot reads with TTLs or write-through/write-around policies and invalidate or version keys on mutation."},
         ],
         "Intermediate": [
             {"prompt": "Design a distributed rate limiter for a public API handling 50,000 requests/sec.",
@@ -27,6 +37,12 @@ BANK = {
             {"prompt": "How do you keep a frontend dashboard displaying 10,000 live-updating rows smooth at 60 FPS?",
              "keyConcepts": ["virtualization", "memo", "throttle", "debounce", "batch", "pagination", "re-render"],
              "modelAnswer": "Virtualize visible rows, throttle/batch updates, memoize heavy rows with stable keys, and offload sorting/filtering."},
+            {"prompt": "How would you design zero-downtime database schema migrations for a high-traffic table?",
+             "keyConcepts": ["expand", "contract", "backward compatible", "backfill", "lock", "deploy", "rollback"],
+             "modelAnswer": "Use expand-and-contract: add nullable column, dual-write, backfill in batches, switch reads, then drop old column."},
+            {"prompt": "Explain circuit breakers and retries with exponential backoff in microservice communication.",
+             "keyConcepts": ["jitter", "backoff", "timeout", "open", "half-open", "cascade", "fallback"],
+             "modelAnswer": "Use bounded retries with exponential backoff + jitter, and trip a circuit breaker to fail fast and prevent cascading outages."},
         ],
         "Advanced": [
             {"prompt": "Architect a multi-tenant RAG system with strict tenant isolation and hallucination monitoring.",
@@ -35,6 +51,12 @@ BANK = {
             {"prompt": "Design an idempotent webhook ingestion pipeline guaranteeing at-least-once processing without double-charging.",
              "keyConcepts": ["signature", "hmac", "deduplication", "unique", "queue", "dead letter", "retry", "backoff"],
              "modelAnswer": "Verify HMAC signatures, persist raw events with UNIQUE event_id, ACK 200 fast, and process asynchronously with retries and DLQ."},
+            {"prompt": "How do you diagnose and resolve a memory leak in a long-running Python or Node.js production service?",
+             "keyConcepts": ["heap", "snapshot", "profiler", "gc", "reference", "closure", "rss", "canary"],
+             "modelAnswer": "Capture heap snapshots/tracemalloc diffs over time, isolate growing object retainers, fix unbounded caches/listeners, and verify via canary."},
+            {"prompt": "Design a real-time collaborative editor or live notification fan-out system for 1M concurrent users.",
+             "keyConcepts": ["websocket", "pub/sub", "redis", "kafka", "shard", "heartbeat", "reconnect"],
+             "modelAnswer": "Shard WebSocket gateways behind sticky load balancers, fan out events via Kafka/Redis PubSub, and support resumable cursors."},
         ],
     },
     "HR": {
@@ -45,6 +67,12 @@ BANK = {
             {"prompt": "Describe constructive feedback you received and how it changed your habits.",
              "keyConcepts": ["feedback", "listen", "action", "improved", "result", "growth"],
              "modelAnswer": "Show low ego: share specific feedback, the habit change you adopted, and the positive outcome."},
+            {"prompt": "Tell me about a project you are most proud of and your specific contribution to it.",
+             "keyConcepts": ["ownership", "challenge", "built", "impact", "team", "result"],
+             "modelAnswer": "Highlight your individual decisions, technical or collaboration hurdles, and measurable outcome."},
+            {"prompt": "How do you prioritize your tasks when multiple urgent requests arrive at once?",
+             "keyConcepts": ["impact", "urgency", "communicate", "stakeholder", "deadline", "trade-off"],
+             "modelAnswer": "Assess business impact and dependencies, align with stakeholders early, and focus on highest-leverage items."},
         ],
         "Intermediate": [
             {"prompt": "Describe a technical disagreement with a senior teammate and how you resolved it.",
@@ -53,11 +81,23 @@ BANK = {
             {"prompt": "Share a production bug or mistake you owned. How did you respond?",
              "keyConcepts": ["ownership", "root cause", "mitigate", "communicate", "postmortem", "test"],
              "modelAnswer": "Mitigate impact first, communicate transparently, run a blameless postmortem, and add automated guardrails."},
+            {"prompt": "Tell me about a time you had to learn a completely unfamiliar technology quickly to deliver.",
+             "keyConcepts": ["learn", "docs", "prototype", "mentor", "ship", "result"],
+             "modelAnswer": "Explain your structured learning approach, fast prototyping, validation, and successful delivery."},
+            {"prompt": "Describe a situation where requirements changed mid-sprint. How did you adapt?",
+             "keyConcepts": ["scope", "communicate", "re-prioritize", "trade-off", "deliver", "flexibility"],
+             "modelAnswer": "Clarify the new goal, surface schedule/quality trade-offs transparently, and re-scope cleanly."},
         ],
         "Advanced": [
             {"prompt": "How do you balance paying down technical debt vs shipping urgent roadmap features?",
              "keyConcepts": ["business impact", "risk", "roi", "incremental", "metrics", "stakeholder"],
              "modelAnswer": "Quantify debt in velocity/incident terms, slice refactors alongside active features, and track ROI."},
+            {"prompt": "Tell me about a time you mentored a teammate or raised engineering standards across your team.",
+             "keyConcepts": ["mentor", "review", "standard", "feedback", "culture", "impact"],
+             "modelAnswer": "Share how you coached with empathy, introduced sustainable practices, and improved team velocity/quality."},
+            {"prompt": "Describe a high-stakes decision you made with incomplete information.",
+             "keyConcepts": ["risk", "reversible", "data", "assumption", "monitor", "outcome"],
+             "modelAnswer": "Distinguish reversible vs irreversible choices, validate key assumptions fast, and monitor outcomes."},
         ],
     },
     "Coding": {
@@ -274,37 +314,27 @@ class InterviewAgent:
     ) -> list[dict]:
         role = (job_title or "").strip()
 
+        def _shuffle_mcq(q_item: dict, section_name: str) -> dict:
+            opts = list(q_item["options"])
+            correct_text = opts[q_item["correctIndex"]]
+            random.shuffle(opts)
+            return {
+                "id": q_item["id"],
+                "section": section_name,
+                "difficulty": difficulty,
+                "type": "mcq",
+                "marks": 1,
+                "prompt": q_item["prompt"],
+                "options": opts,
+                "correctIndex": opts.index(correct_text),
+                "explanation": q_item["explanation"],
+            }
+
         # CRT Mock Exam: Section A Arithmetic (30 x 1m = 30), Section B Verbal (20 x 1m = 20), Section C DSA (5 programs x 10m = 50)
         if track.upper() == "CRT":
             lang = dsa_language if dsa_language in CRT_DSA_PROGRAMS else "Python"
-            arith = [
-                {
-                    "id": q["id"],
-                    "section": "Section A: Arithmetic",
-                    "difficulty": difficulty,
-                    "type": "mcq",
-                    "marks": 1,
-                    "prompt": q["prompt"],
-                    "options": q["options"],
-                    "correctIndex": q["correctIndex"],
-                    "explanation": q["explanation"],
-                }
-                for q in CRT_ARITHMETIC_BANK
-            ]
-            verbal = [
-                {
-                    "id": q["id"],
-                    "section": "Section B: Verbal",
-                    "difficulty": difficulty,
-                    "type": "mcq",
-                    "marks": 1,
-                    "prompt": q["prompt"],
-                    "options": q["options"],
-                    "correctIndex": q["correctIndex"],
-                    "explanation": q["explanation"],
-                }
-                for q in CRT_VERBAL_BANK
-            ]
+            arith = [_shuffle_mcq(q, "Section A: Arithmetic") for q in CRT_ARITHMETIC_BANK]
+            verbal = [_shuffle_mcq(q, "Section B: Verbal") for q in CRT_VERBAL_BANK]
             dsa = [
                 {
                     "id": q["id"],
@@ -319,6 +349,9 @@ class InterviewAgent:
                 }
                 for q in CRT_DSA_PROGRAMS[lang]
             ]
+            random.shuffle(arith)
+            random.shuffle(verbal)
+            random.shuffle(dsa)
             return arith + verbal + dsa
 
         if track == "Project":
@@ -341,15 +374,81 @@ class InterviewAgent:
                  "modelAnswer": "Identify bottlenecks and propose phased caching, indexing, queues, and horizontal scaling."},
             ]
 
+        skills_list = [s.get("name", "") for s in (profile_dict or {}).get("skills", []) if s.get("name")]
+        projs_list = [p.get("name", "") for p in (profile_dict or {}).get("projects", []) if p.get("name")]
+
+        # Try LLM-generated unique questions tailored to this candidate & role
+        llm_qs = call_llm(
+            self.system_prompt,
+            (
+                f"Generate 4 unique, non-generic {track} interview questions for a {difficulty} {role or 'Software Engineer'} candidate.\n"
+                f"Candidate skills: {', '.join(skills_list[:8]) or 'General Software Engineering'}.\n"
+                f"Candidate projects: {', '.join(projs_list[:3]) or 'N/A'}.\n"
+                f"Return JSON with key `questions`: a list of 4 objects each having `prompt` (string), `keyConcepts` (list of 5-7 lowercase keywords), and `modelAnswer` (concise 1-2 sentence answer)."
+            ),
+            expect_json=True,
+        )
+        if isinstance(llm_qs, dict) and isinstance(llm_qs.get("questions"), list) and len(llm_qs["questions"]) >= 3:
+            out_llm = []
+            for item in llm_qs["questions"][:4]:
+                if isinstance(item, dict) and item.get("prompt"):
+                    out_llm.append({
+                        "id": f"q_{len(out_llm)+1}",
+                        "prompt": item["prompt"].strip(),
+                        "keyConcepts": item.get("keyConcepts") or ["architecture", "trade-off", "result"],
+                        "modelAnswer": item.get("modelAnswer") or "Structure your response clearly with concrete examples and measurable outcomes.",
+                        "jobTitle": role,
+                    })
+            if len(out_llm) >= 3:
+                return out_llm
+
+        # Local personalized + randomized selection so every candidate/session gets different questions
         t_bank = BANK.get(track, BANK["Technical"])
-        pool = t_bank.get(difficulty, []) + t_bank.get("Intermediate", []) + t_bank.get("Beginner", [])
+        primary_pool = list(t_bank.get(difficulty, []))
+        secondary_pool = [
+            q for lvl, qs in t_bank.items() if lvl != difficulty for q in qs
+        ]
+        random.shuffle(primary_pool)
+        random.shuffle(secondary_pool)
+        combined_pool = primary_pool + secondary_pool
+
         seen, out = set(), []
-        for q in pool:
+        for q in combined_pool:
             if q["prompt"] not in seen:
                 seen.add(q["prompt"])
                 prompt = f"[{role}] {q['prompt']}" if role else q["prompt"]
                 out.append({"id": f"q_{len(out)+1}", **q, "prompt": prompt, "jobTitle": role})
-        return out[:3]
+            if len(out) >= 3:
+                break
+
+        # Add 1 personalized question using candidate's actual skill or project
+        if skills_list:
+            chosen_skill = random.choice(skills_list[:6])
+            if track == "HR":
+                p_prompt = f"[{role or 'Candidate'}] Tell me about a challenge you solved using {chosen_skill} and what impact it had."
+            else:
+                p_prompt = f"[{role or 'Technical'}] How have you applied {chosen_skill} in a real project, and what trade-offs or pitfalls did you encounter?"
+            out.append({
+                "id": f"q_{len(out)+1}",
+                "prompt": p_prompt,
+                "keyConcepts": [chosen_skill.lower(), "trade-off", "latency", "scale", "result", "impact"],
+                "modelAnswer": f"Explain your architecture and decisions with {chosen_skill}, trade-offs considered, and measurable impact.",
+                "jobTitle": role,
+            })
+        elif projs_list:
+            chosen_proj = random.choice(projs_list[:3])
+            out.append({
+                "id": f"q_{len(out)+1}",
+                "prompt": f'Walk through a key technical decision in "{chosen_proj}" and how you validated it.',
+                "keyConcepts": ["architecture", "trade-off", "test", "metrics", "result"],
+                "modelAnswer": f"Explain the context in {chosen_proj}, alternatives evaluated, and how you measured success.",
+                "jobTitle": role,
+            })
+
+        random.shuffle(out)
+        for i, q in enumerate(out, 1):
+            q["id"] = f"q_{i}"
+        return out
 
     def evaluate(self, track: str, question: dict, answer: str, code: str = "", job_title: str = "") -> dict:
         comb = f"{answer or ''}\n{code or ''}".strip()
