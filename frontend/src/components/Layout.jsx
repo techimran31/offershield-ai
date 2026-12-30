@@ -55,7 +55,6 @@ export function Layout({ active, onNavigate, user, readiness = 0, aiStatus, onLo
       </div>
 
       <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
-        <div className="px-2 pb-1.5 font-mono text-[10px] uppercase tracking-widest text-[#5e746e]">Workspace</div>
         {NAV.map((item) => {
           if (item.id === 'interviews') {
             return (
