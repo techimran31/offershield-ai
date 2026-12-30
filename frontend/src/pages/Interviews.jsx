@@ -29,6 +29,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
   const [active, setActive] = useState(null);
   const [track, setTrack] = useState('Technical');
   const [jobTitle, setJobTitle] = useState(user?.headline || 'AI Engineer');
+  const [companyName, setCompanyName] = useState('');
   const [difficulty, setDifficulty] = useState('Intermediate');
   const [dsaLanguage, setDsaLanguage] = useState('Python');
   const [uploading, setUploading] = useState(false);
@@ -328,6 +329,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
         track: selectedTrack,
         difficulty,
         jobTitle,
+        companyName,
         dsaLanguage,
       });
       autoSubmittedRef.current = false;
@@ -448,13 +450,22 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
                 ))}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-4 items-end border-t border-[#eef0eb] pt-4">
+              <div className="grid gap-3 sm:grid-cols-5 items-end border-t border-[#eef0eb] pt-4">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Job Title</label>
                   <input
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
                     placeholder="e.g., AI Engineer"
+                    className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-xs focus:border-[#0f766e] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#2c383b]">Company Name</label>
+                  <input
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    placeholder="e.g., Google, Stripe"
                     className="w-full rounded-lg border border-[#d4dad0] px-3 py-2 text-xs focus:border-[#0f766e] focus:outline-none"
                   />
                 </div>
@@ -512,6 +523,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
             <InterviewProctorSetup
               track={track}
               jobTitle={jobTitle}
+              companyName={companyName}
               difficulty={difficulty}
               onCancel={() => setShowProctorSetup(false)}
               onProceed={(meta) => start(track, meta)}
@@ -741,6 +753,7 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="teal">{active.track} Video Interview</Badge>
                 <Badge>{active.difficulty}</Badge>
+                {companyName && <Badge tone="neutral">{companyName}</Badge>}
                 {jobTitle && <Badge tone="blue">{jobTitle}</Badge>}
                 <span className="font-mono text-xs text-[#5c6a6e]">Q {active.currentIndex + 1}/{active.questions.length}</span>
                 <Badge tone={warnings.length >= 2 ? 'crimson' : warnings.length === 1 ? 'amber' : 'teal'}>

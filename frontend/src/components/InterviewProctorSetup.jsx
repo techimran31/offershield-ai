@@ -24,6 +24,7 @@ function StatusPill({ ok, warn, label }) {
 export default function InterviewProctorSetup({
   track,
   jobTitle,
+  companyName,
   difficulty,
   onCancel,
   onProceed,
@@ -324,7 +325,7 @@ export default function InterviewProctorSetup({
           <p className="text-xs text-[#5c6a6e]">
             Verify camera angle, voice, room, WiFi, extra tabs, screen share & eye test before starting{' '}
             <strong>{track === 'CRT' ? 'CRT Mock Exam' : `${track} Interview`}</strong>
-            {jobTitle ? ` (${jobTitle} · ${difficulty})` : ''}.
+            {(companyName || jobTitle) ? ` (${[companyName, jobTitle, difficulty].filter(Boolean).join(' · ')})` : ''}.
           </p>
         </div>
         <button

@@ -311,8 +311,11 @@ class InterviewAgent:
         profile_dict: dict | None = None,
         job_title: str = "",
         dsa_language: str = "Python",
+        company_name: str = "",
     ) -> list[dict]:
         role = (job_title or "").strip()
+        company = (company_name or "").strip()
+        ctx_label = " · ".join(p for p in [company, role] if p)
 
         def _shuffle_mcq(q_item: dict, section_name: str) -> dict:
             opts = list(q_item["options"])
@@ -377,13 +380,17 @@ class InterviewAgent:
         skills_list = [s.get("name", "") for s in (profile_dict or {}).get("skills", []) if s.get("name")]
         projs_list = [p.get("name", "") for p in (profile_dict or {}).get("projects", []) if p.get("name")]
 
-        # Try LLM-generated unique questions tailored to this candidate & role
+        # Try LLM-generated unique questions tailored to this candidate, company & role
+        company_line = f"Target Company: {company}.\n" if company else ""
         llm_qs = call_llm(
             self.system_prompt,
             (
-                f"Generate 4 unique, non-generic {track} interview questions for a {difficulty} {role or 'Software Engineer'} candidate.\n"
+                f"Generate 4 unique, non-generic {track} interview questions for a {difficulty} {role or 'Software Engineer'} candidate"
+                f"{f' interviewing at {company}' if company else ''}.\n"
+                f"{company_line}"
                 f"Candidate skills: {', '.join(skills_list[:8]) or 'General Software Engineering'}.\n"
                 f"Candidate projects: {', '.join(projs_list[:3]) or 'N/A'}.\n"
+                f"Make sure the questions reflect both the {role or 'target'} role and {company or 'industry'} expectations.\n"
                 f"Return JSON with key `questions`: a list of 4 objects each having `prompt` (string), `keyConcepts` (list of 5-7 lowercase keywords), and `modelAnswer` (concise 1-2 sentence answer)."
             ),
             expect_json=True,
@@ -398,6 +405,7 @@ class InterviewAgent:
                         "keyConcepts": item.get("keyConcepts") or ["architecture", "trade-off", "result"],
                         "modelAnswer": item.get("modelAnswer") or "Structure your response clearly with concrete examples and measurable outcomes.",
                         "jobTitle": role,
+                        "companyName": company,
                     })
             if len(out_llm) >= 3:
                 return out_llm
@@ -416,24 +424,45 @@ class InterviewAgent:
         for q in combined_pool:
             if q["prompt"] not in seen:
                 seen.add(q["prompt"])
-                prompt = f"[{role}] {q['prompt']}" if role else q["prompt"]
-                out.append({"id": f"q_{len(out)+1}", **q, "prompt": prompt, "jobTitle": role})
-            if len(out) >= 3:
+                prompt = f"[{ctx_label}] {q['prompt']}" if ctx_label else q["prompt"]
+                out.append({"id": f"q_{len(out)+1}", **q, "prompt": prompt, "jobTitle": role, "companyName": company})
+            if len(out) >= (2 if company else 3):
                 break
+
+        # Dedicated company + job role question when company name is provided
+        if company:
+            role_txt = role or "this role"
+            if track == "HR":
+                c_prompt = f"[{company} · {role_txt}] Why do you want to work at {company} as a {role_txt}, and how does your background align with {company}'s mission and team culture?"
+                c_concepts = [company.lower(), "mission", "impact", "team", "growth", "ownership", "culture"]
+                c_model = f"Connect {company}'s products/culture with specific achievements from your background and how you will add value as a {role_txt}."
+            else:
+                c_prompt = f"[{company} · {role_txt}] If you joined {company} as a {role_txt}, how would you architect a scalable, reliable feature for {company}'s core platform and monitor it in production?"
+                c_concepts = [company.lower(), "architecture", "scale", "latency", "monitoring", "trade-off", "reliability"]
+                c_model = f"Tailor your architecture to {company}'s scale and user needs as a {role_txt}, covering data flow, bottlenecks, observability, and trade-offs."
+            out.append({
+                "id": f"q_{len(out)+1}",
+                "prompt": c_prompt,
+                "keyConcepts": c_concepts,
+                "modelAnswer": c_model,
+                "jobTitle": role,
+                "companyName": company,
+            })
 
         # Add 1 personalized question using candidate's actual skill or project
         if skills_list:
             chosen_skill = random.choice(skills_list[:6])
             if track == "HR":
-                p_prompt = f"[{role or 'Candidate'}] Tell me about a challenge you solved using {chosen_skill} and what impact it had."
+                p_prompt = f"[{ctx_label or 'Candidate'}] Tell me about a challenge you solved using {chosen_skill} and what impact it had."
             else:
-                p_prompt = f"[{role or 'Technical'}] How have you applied {chosen_skill} in a real project, and what trade-offs or pitfalls did you encounter?"
+                p_prompt = f"[{ctx_label or 'Technical'}] How have you applied {chosen_skill} in a real project, and what trade-offs or pitfalls did you encounter?"
             out.append({
                 "id": f"q_{len(out)+1}",
                 "prompt": p_prompt,
                 "keyConcepts": [chosen_skill.lower(), "trade-off", "latency", "scale", "result", "impact"],
                 "modelAnswer": f"Explain your architecture and decisions with {chosen_skill}, trade-offs considered, and measurable impact.",
                 "jobTitle": role,
+                "companyName": company,
             })
         elif projs_list:
             chosen_proj = random.choice(projs_list[:3])
@@ -443,6 +472,7 @@ class InterviewAgent:
                 "keyConcepts": ["architecture", "trade-off", "test", "metrics", "result"],
                 "modelAnswer": f"Explain the context in {chosen_proj}, alternatives evaluated, and how you measured success.",
                 "jobTitle": role,
+                "companyName": company,
             })
 
         random.shuffle(out)
@@ -450,13 +480,14 @@ class InterviewAgent:
             q["id"] = f"q_{i}"
         return out
 
-    def evaluate(self, track: str, question: dict, answer: str, code: str = "", job_title: str = "") -> dict:
+    def evaluate(self, track: str, question: dict, answer: str, code: str = "", job_title: str = "", company_name: str = "") -> dict:
         comb = f"{answer or ''}\n{code or ''}".strip()
         low = comb.lower()
+        company_line = f"Target Company: {company_name}\n" if company_name else ""
         role_line = f"Target Job Title: {job_title}\n" if job_title else ""
         llm_res = call_llm(
             self.system_prompt,
-            f"{role_line}Track: {track}\nQ: {question['prompt']}\nAnswer: {answer}\nCode:\n{code}",
+            f"{company_line}{role_line}Track: {track}\nQ: {question['prompt']}\nAnswer: {answer}\nCode:\n{code}",
             expect_json=True,
         )
         if isinstance(llm_res, dict) and isinstance(llm_res.get("score"), (int, float)):

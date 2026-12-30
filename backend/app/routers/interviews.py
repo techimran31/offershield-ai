@@ -20,6 +20,7 @@ class StartInterviewRequest(BaseModel):
     track: str = "Technical"
     difficulty: str = "Intermediate"
     jobTitle: Optional[str] = ""
+    companyName: Optional[str] = ""
     focusTopic: Optional[str] = ""
     dsaLanguage: Optional[str] = "Python"
 
@@ -55,18 +56,21 @@ def list_interviews(user: User = Depends(get_current_user), db: Session = Depend
 @router.post("/start")
 def start_interview(payload: StartInterviewRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     role = (payload.jobTitle or "").strip() or (user.headline or "")
+    company = (payload.companyName or "").strip()
     qs = interview_agent.build_questions(
         payload.track,
         payload.difficulty,
         serialize_profile(user.profile),
         job_title=role,
         dsa_language=payload.dsaLanguage or "Python",
+        company_name=company,
     )
     is_crt = payload.track.upper() == "CRT"
+    role_company = " @ ".join(p for p in [role, company] if p)
     topic = (
-        f"CRT Mock Exam{f' — {role}' if role else ''}"
+        f"CRT Mock Exam{f' — {role_company}' if role_company else ''}"
         if is_crt
-        else (f"{role} — {payload.track}" if role else (payload.focusTopic or f"{payload.track} Mock Interview"))
+        else (f"{role_company} — {payload.track}" if role_company else (payload.focusTopic or f"{payload.track} Mock Interview"))
     )
     session = InterviewSession(
         id=uid("iv"),
@@ -101,7 +105,8 @@ def submit_answer(session_id: str, payload: AnswerRequest, user: User = Depends(
         raise HTTPException(status_code=400, detail="Invalid question index.")
 
     job_title = qs[idx].get("jobTitle") or data.get("focusTopic", "").split(" — ")[0]
-    ev = interview_agent.evaluate(data["track"], qs[idx], payload.answer, payload.code, job_title=job_title)
+    company_name = qs[idx].get("companyName") or ""
+    ev = interview_agent.evaluate(data["track"], qs[idx], payload.answer, payload.code, job_title=job_title, company_name=company_name)
     now = datetime.now(timezone.utc)
     qs[idx] = {**qs[idx], "answer": payload.answer, "code": payload.code, "evaluation": ev, "answeredAt": now.isoformat()}
 
