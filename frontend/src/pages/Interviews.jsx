@@ -435,17 +435,16 @@ export default function Interviews({ user, initialView = 'start', onRefresh, onT
             <Card className="p-6 space-y-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
-                  ['Technical', 'Technical Mock Interview', 'Live camera & voice Q&A with score & improvement feedback'],
-                  ['HR', 'HR Mock Interview', 'Behavioral STAR interview with score & coaching'],
-                  ['CRT', 'Mock Written Test', '3 Sections: Arithmetic (30M), Verbal (20M) & DSA 5 Programs (50M)'],
-                ].map(([id, title, desc]) => (
+                  ['Technical', 'Technical Mock Interview'],
+                  ['HR', 'HR Mock Interview'],
+                  ['CRT', 'Mock Written Test'],
+                ].map(([id, title]) => (
                   <button
                     key={id}
                     onClick={() => setTrack(id)}
                     className={`rounded-xl border p-4 text-left transition ${track === id ? 'border-[#0f766e] bg-[#e6f4f2] ring-1 ring-[#0f766e]/30' : 'border-[#e1e5dd] bg-[#fafbf9] hover:bg-white'}`}
                   >
                     <div className="text-sm font-bold text-[#11181a]">{title}</div>
-                    <div className="text-[11px] text-[#5c6a6e] mt-0.5">{desc}</div>
                   </button>
                 ))}
               </div>
